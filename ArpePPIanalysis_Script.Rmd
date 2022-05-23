@@ -1,0 +1,213 @@
+---
+title: "Arpe PPI analysis"
+author: "Jordi Rofes Herrera"
+date: '2022-05-16'
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## PPI network analysis Miriam data/network
+
+```{r}
+sig.cluster.res<-read.csv(file="D:/TesisMiriam/Seeslab.protein.interaction/data/SeesLab/cluster.methods/infomap/significant_modules_info.csv",
+                          stringsAsFactors = FALSE)
+#cluster.res<-read.csv(file="all_modules_bm.csv", stringsAsFactors = FALSE)
+cluster.res <- read.csv(file ="D:/TesisMiriam/Seeslab.protein.interaction/data/SeesLab/cluster.methods/infomap/all_modules_info.csv", stringsAsFactors = FALSE)
+
+cluster_communities_miriam <- lapply(unique(cluster.res$module)[unique(cluster.res$module) != "--"], function(x){
+    cluster.res$X[cluster.res$module == x]
+})
+names(cluster_communities_miriam) <- unique(cluster.res$module)[unique(cluster.res$module) != "--"]
+
+library(org.Hs.eg.db)
+library(clusterProfiler)
+annotated_clusters <- annotate_cluster_tables(cluster_communities = cluster_communities_miriam["001"], 
+                                              universe = unlist(cluster_communities_miriam),
+                                              organism_db = org.Hs.eg.db, ont = "BP", 
+                                              full_enrich = T, keyType = "UNIPROT", pAdjustMethod = "fdr")
+
+arpem_miriam_results <- module_full_tests(cluster_membership = cluster_communities_miriam["001"], 
+                annotation_results = annotated_clusters, 
+                data_fc = cluster.res["log_mean_H25.N5"], 
+                data_names = cluster.res$X, min_length = 2, nrep = 9999, 
+                rand.seed = 1234, p.adjust.method = "fdr", module_test = "z.resampling")
+
+
+    arpe_miriam_plots <- lapply(arpem_miriam_results, function(contrs){
+    significant_violin_plot(contrs)
+})
+
+
+lapply(arpem_miriam_results, function(contrs){
+    significant_GO_module_table(contrs)
+})
+
+```
+
+```{r}
+
+```
+
+
+```{r}
+prot_dt <- read.csv("D:/TesisMiriam/Documents Miriam/new_proteomics_arpe_all_decimals.csv", 
+                    header = TRUE, row.names = 1)
+class_vec <- data.frame(group = as.factor(c(rep("N25_N5", 3), rep("H5_N5",3), rep("H25_N5", 3))))
+mean_data <- lapply(levels(class_vec$group), function(g){
+    prot_gr <- prot_dt[,class_vec$group == g]
+    mean_val <- apply(prot_gr, 1, function(x){
+        mean(as.numeric(x))
+    })
+    return(mean_val)
+})
+mean_data <- as.data.frame(do.call(cbind, mean_data))
+log_data <- log2(mean_data)
+colnames(mean_data) <- levels(class_vec$group)
+
+t_test_var_equal <- lapply(levels(class_vec$group)[1], function(g){
+    prot_gr <- log2(prot_dt[,class_vec$group == g])
+    prot_all <- unlist(prot_gr)
+    
+    mean_val <- apply(prot_gr, 1, function(x){
+        if(any(is.na(x))){
+            return(NA)
+        }
+        t.test(x, prot_all, var.equal = T)$p.value
+    })
+    mean_val
+})
+
+t_test_var_equal_adjusted <- lapply(test_res, function(x){
+    p.adjust(x, method = "fdr")
+})
+
+mean_data$H25_N5
+
+conjunt_1 <- rownames(prot_dt)[test_res[[1]] <= 0.05]
+conjunt_1_adj <- rownames(prot_dt)[adj_res[[1]] <= 0.05]
+
+#hist(abs(log_dt$H25_N5)[adj.res[[1]] <= 0.05], breaks = 100)
+# write.csv(mean_dt, "./log2_arpe_dt.csv", row.names = FALSE, col.names = TRUE)
+hist(test_res[[1]])
+hist(adj_res[[1]])
+
+sig_dt <- prot_dt[test_res[[1]]<= 0.05,7:9]
+
+library(reshape2)
+library(ggplot2)
+
+# pdf(file = "D:/TesisMiriam/UniprotTests/two_sample_equal_Var.pdf")
+# apply(sig_dt, 1, function(x){qplot(x = rownames(x), y = x, geom = "boxplot") + geom_hline(yintercept = 0)})
+# dev.off()
+```
+
+
+```{r}
+test_res_diff <- lapply(levels(class_vec$group), function(g){
+    prot_gr <- log2(prot_dt[,class_vec$group == g])
+    prot_all <- unlist(prot_gr)
+    
+    mean_val <- apply(prot_gr, 1, function(x){
+        if(any(is.na(x))){
+            return(NA)
+        }
+        t.test(x, prot_all, var.equal = F)$p.value
+    })
+    mean_val
+})
+
+adj_res_diff <- lapply(test_res_diff, function(x){
+    p.adjust(x, method = "fdr")
+})
+
+conjunt_2 <- rownames(prot_dt)[test_res_diff[[1]] <= 0.05]
+conjunt_2_adj <- rownames(prot_dt)[adj_res_diff[[1]] <= 0.05]
+
+#hist(abs(log_dt$H25_N5)[adj.res[[1]] <= 0.05], breaks = 100)
+# write.csv(mean_dt, "./log2_arpe_dt.csv", row.names = FALSE, col.names = TRUE)
+hist(test_res_diff[[1]])
+hist(adj_res_diff[[1]])
+
+sig_dt <- prot_dt[test_res_diff[[1]]<= 0.05,7:9]
+library(reshape2)
+library(ggplot2)
+
+# pdf(file = "D:/TesisMiriam/UniprotTests/two_sample_diff_Var.pdf")
+# apply(sig_dt, 1, function(x){qplot(x =rownames(x), y = x, geom = "boxplot") + geom_hline(yintercept = 0)})
+# dev.off()
+
+```
+
+
+
+```{r}
+test_one_sample <- lapply(levels(class_vec$group)[1], function(g){
+    prot_gr <- log2(prot_dt[,class_vec$group == g])
+
+    mean_val <- apply(prot_gr, 1, function(x){
+        if(any(is.na(x))){
+            return(NA)
+        }
+        t.test(x)$p.value
+    })
+    mean_val
+})
+
+adj_one_sample <- lapply(test_one_sample, function(x){
+    p.adjust(x, method = "fdr")
+})
+conjunt_3 <- rownames(prot_dt)[test_one_sample[[1]] <= 0.05]
+conjunt_3_adj <- rownames(prot_dt)[adj_one_sample[[1]] <= 0.05]
+
+hist(test_one_sample[[1]])
+hist(adj_one_sample[[1]])
+
+
+sig_dt <- prot_dt[test_one_sample[[1]]<= 0.05,7:9]
+library(reshape2)
+library(ggplot2)
+
+# pdf(file = "D:/TesisMiriam/UniprotTests/one_sample.pdf")
+# apply(sig_dt, 1, function(x){qplot(x =rownames(x), y = x, geom = "boxplot") + geom_hline(yintercept = 0)})
+# dev.off()
+
+```
+
+```{r}
+ggvenn::ggvenn(data = list("Two-S Eq.Var" = conjunt_1, "Two-S Diff.Var" = conjunt_2, "One sample test" = conjunt_3))
+
+ggvenn::ggvenn(data = list("Two-S Eq.Var" = conjunt_1_adj, "Two-S Diff.Var" = conjunt_2_adj, "One sample test" = conjunt_3_adj))
+
+```
+
+
+```{r}
+
+test_bootstrap <- lapply(levels(class_vec$group), function(g){
+    prot_gr <- log2(prot_dt[,class_vec$group == g])
+    all_dt <- unlist(prot_gr)
+    mean_val <- apply(prot_gr, 1, function(x){
+        if(any(is.na(x))){
+            return(NA)
+        }
+        obs_t_pval <- t.test(x, mu = 0)$p.value
+        #obs_t_pval <- mean(x)/sd(x)
+        rand_pval <- sapply(1:1000, function(y){
+            dt_rand <- sample(all_dt, size = length(x), replace = FALSE)
+            t.test(dt_rand, mu = 0)$p.value
+            # mean(dt_rand)/sd(dt_rand)
+        })
+        percentage_pval <- (sum(obs_t_pval < rand_pval) + 1)/(length(rand_pval) + 1)
+        min(percentage_pval, 1- percentage_pval) * 2
+    })
+    return(mean_val)
+})
+
+test_adj_bootstrap <- lapply(test_res, function(ctrs){
+    p.adjust(ctrs, method = "fdr")
+})
+```
+
