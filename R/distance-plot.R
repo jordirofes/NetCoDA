@@ -26,7 +26,8 @@ calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type
                 return(data.frame("MeanAbsFCdifference" = mean(abs(dt_dist)),
                                 "StandardError" = sd(dt_dist)/sqrt(length(dt_dist)),
                                 "Class" = class,
-                                "Type" = paste(class, type),
+                                "Type" = type,
+                                "Class_Type" = paste(class, type),
                                 "Distance" = distance,
                                 "Id" = paste0(type, "_", id)))
             }
@@ -83,14 +84,13 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
     return(do.call(rbind, fc_mean_dist))
 }
 
-.fc_distance_plot <- function(mean_fc_dt, color = "Class", max_dist = 20, random,
+.fc_distance_plot <- function(mean_fc_dt, color = "Class", group = "Id", max_dist = 20, random,
                              distribution = FALSE, violin = TRUE, palette = FALSE){
     plot_data <- subset(mean_fc_dt, as.numeric(Distance) <= max_dist)
-
     if(palette){
-        if(length(unique(mean_fc_dt$Class)) <= 8){
-            col_palette <- RColorBrewer::brewer.pal(n = length(unique(mean_fc_dt$Class)), name = "Dark2")
-        } else if(length(unique(mean_fc_dt$Class)) > 8){
+        if(length(unique(mean_fc_dt[[color]])) <= 8){
+            col_palette <- RColorBrewer::brewer.pal(n = length(unique(mean_fc_dt[color])), name = "Dark2")
+        } else if(length(unique(mean_fc_dt[[color]])) > 8){
             warning("Not enough palette colors, using the defaults")
             palette <- FALSE
         }
@@ -102,11 +102,11 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
             })
             col_paste <- paste(col_palette, col_palette_2)
             col_palette <- unlist(strsplit(col_paste, split = " "))
-            color <- "Type"
+            color <- "Class_Type"
         }
     } else{
         if(random){
-            color  <- "Type"
+            color  <- "Class_Type"
         }
     }
     if(distribution){
@@ -122,7 +122,7 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
     } else{
         plot <- ggplot(data = plot_data, aes(x = as.factor(Distance),
                                              y = as.numeric(MeanAbsFCdifference),
-                                             color = .data[[color]], group = Id)) + theme_minimal() +
+                                             color = .data[[color]], group = .data[[group]])) + theme_minimal() +
             xlab("Distance") + ylab("Mean Absolute Fold Change difference") +
             geom_errorbar(aes(ymin = as.numeric(MeanAbsFCdifference) - as.numeric(StandardError),
                         ymax = as.numeric(MeanAbsFCdifference) + as.numeric(StandardError)), width=.1) +

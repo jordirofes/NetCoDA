@@ -416,10 +416,9 @@ results_plot <- function(module_analysis_results, univariate_results, output_dir
         ctrs_results <- module_analysis_results[[x]]
 
         univ_res_ordered <- univariate_results[[x]][order(univariate_results[[x]]$adj.P.Val),]
-
-        if(sum(univ_res_ordered$adj.P.Val <= 0.05) > 200){
+        if(sum(univ_res_ordered$adj.P.Val <= 0.05, na.rm = TRUE) > 200){
             enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$adj.P.Val <= 0.05]
-        } else if((sig_p_val <- sum(univ_res_ordered$P.Value <= 0.05)) > 100 &
+        } else if((sig_p_val <- sum(univ_res_ordered$P.Value <= 0.05, na.rm = TRUE)) > 100 &
                   (sig_p_val/nrow(univ_res_ordered)) < 0.2){
             enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$P.Value <= 0.05]
         } else{

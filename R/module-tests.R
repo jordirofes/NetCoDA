@@ -391,7 +391,7 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
         fc_cluster <- ctrs_filt[found_names]
         names_cluster <- data_names_filt[found_names]
 
-        message(cluster_id)
+        #message(cluster_id)
 
         switch (test,
                 "z.resampling" = {
@@ -487,7 +487,6 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
 .enrichGO_tests <- function(data_fc, data_names, annotation_results,
                            p.adjust.method, min_length = 2, nrep = 9999,
                            rand.seed = 1234, percentage_overlap = 0.5){
-    message("GO Network")
     enrich_results <- annotation_results$enrich_results
     enrich_results <- unique(enrich_results[c("ID", "Description")])
 
@@ -562,6 +561,7 @@ module_full_tests <- function(data_fc, data_names, annotation_results,
 
     full_data <- lapply(seq_along(data_fc), function(contrast){
 
+        message("Module")
         module_results <- .calculate_significant_modules(
             cluster_membership = cluster_membership, data_fc = data_fc[contrast],
             data_names = data_names, min_cluster_num = min_length, test = module_test,
@@ -570,7 +570,6 @@ module_full_tests <- function(data_fc, data_names, annotation_results,
 
         # compare_mode <- c("allSameGOnet", "allModule", "allDetected")
         compare_mode <- c("allDetected")
-
         GO_module_results <- lapply(compare_mode, function(comp){
             message(comp)
             .enrichGO_module_tests(data_fc = data_fc[contrast], data_names = data_names,
@@ -578,14 +577,15 @@ module_full_tests <- function(data_fc, data_names, annotation_results,
                                   p.adjust.method = p.adjust.method, min_length = min_length,
                                   nrep = nrep, rand.seed = rand.seed)
         })
-
         names(GO_module_results) <- compare_mode
 
+        message("GO Network")
         GO_network_results <- .enrichGO_tests(data_fc = data_fc[contrast],
                                 data_names = data_names,
                                 annotation_results = annotation_results,
                                 p.adjust.method = p.adjust.method,
                                 min_length = min_length, nrep = nrep, rand.seed = rand.seed)
+
         list(module_results = module_results,
              GO_module_results = GO_module_results,
              GO_network_results = GO_network_results,
