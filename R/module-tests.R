@@ -567,17 +567,11 @@ module_full_tests <- function(data_fc, data_names, annotation_results,
             data_names = data_names, min_cluster_num = min_length, test = module_test,
             nrep = nrep, conf.level = 0.95, rand.seed = rand.seed,
             p.adjust.method = module_p.adjust.method)
-
-        # compare_mode <- c("allSameGOnet", "allModule", "allDetected")
-        compare_mode <- c("allDetected")
-        GO_module_results <- lapply(compare_mode, function(comp){
-            message(comp)
-            .enrichGO_module_tests(data_fc = data_fc[contrast], data_names = data_names,
-                                  annotation_results = annotation_results, compare_mode = comp,
+        message("GO_Module")
+        GO_module_results <- .enrichGO_module_tests(data_fc = data_fc[contrast], data_names = data_names,
+                                  annotation_results = annotation_results, compare_mode = "allDetected",
                                   p.adjust.method = p.adjust.method, min_length = min_length,
                                   nrep = nrep, rand.seed = rand.seed)
-        })
-        names(GO_module_results) <- compare_mode
 
         message("GO Network")
         GO_network_results <- .enrichGO_tests(data_fc = data_fc[contrast],

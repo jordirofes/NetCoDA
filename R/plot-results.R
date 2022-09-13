@@ -13,7 +13,7 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
            "general" = {go_type <- "out"})
     go_network <- makeGOGraph(ontology)
     go_network <- graph_from_graphnel(go_network)
-    go_module_data <- GO_analysis_data$GO_module_results$allDetected[GO_analysis_data$GO_module_results$allDetected$adj.p.value <= 0.05,]
+    go_module_data <- GO_analysis_data$GO_module_results[GO_analysis_data$GO_module_results$adj.p.value <= 0.05,]
     go_module_selected_terms <- lapply(unique(go_module_data$module), function(module){
         module_terms <- go_module_data$term_id[go_module_data$module == module]
         module_terms <- module_terms[module_terms %in% names(V(go_network))]
@@ -22,41 +22,39 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
         names(degree_dist)[degree_dist == 0]
     })
     go_module_selected_terms <- unique(unlist(go_module_selected_terms))
-    GO_analysis_data$GO_module_results <- lapply(GO_analysis_data$GO_module_results, function(go_res){
-        go_res[GO_analysis_data$GO_module_results$allDetected$term_id %in% go_module_selected_terms & GO_analysis_data$GO_module_results$allDetected$adj.p.value <= 0.05,]
-    })
+
+    go_module_data <- go_module_data[go_module_data$term_id %in%
+                                         go_module_selected_terms,]
+    GO_analysis_data$GO_module_results <- go_module_data
     GO_analysis_data
 }
 
 
-summarize_go_module_analysis <- function(GO_analysis_data, GO_net_threshold = 2/3,
-                                        GO_net_test = c("allSameGOnet", "allModule", "allDetected"),
+summarize_go_module_analysis <- function(GO_analysis_data,
                                         sig_test_threshold = 2/3,
                                         sig_test = c("GO_module", "module", "GO_network"),
                                         adj.pvalue = 0.05,
                                         remove_go = TRUE){
-    go_module_tests <- names(GO_analysis_data[[2]])
+    # Extract GO module results
+    go_module_data <- GO_analysis_data[[2]]
 
-    go_module_data <- GO_analysis_data[[2]][["allDetected"]]
-
+    # If no significant data in GO was found return empty data frames
     if(dim(go_module_data)[1] == 0){
         return(list(data_summary = list(GO_Module_data = data.frame(),
                                                  Module_data = data.frame(),
                                                  GO_data = data.frame()),
                              p_val_summary = data.frame()))
     }
-
+    # Adding GO module data to results
     go_module_data$type <- "GO Term Module"
 
     go_res <- go_module_data[,c("contrast", "module",
                                 "term_id","term_description")]
 
     go_res$GO_Module_mean_FC <- go_module_data[,c("mean_fc")]
+    go_res["GO_module_adj_pvalue"] <- go_module_data["adj.p.value"]
 
-    for(test in go_module_tests){
-        go_res[paste0(test, "_adj_pvalue")] <- GO_analysis_data[[2]][[test]]["adj.p.value"]
-    }
-
+    # Duplicating module data for each GO in the module found
     module_data <- GO_analysis_data[[1]]
     module_data <- module_data[sapply(go_res$module, function(module_id){which(module_data$module == module_id)}),]
     module_data$term_id <- go_res$term_id
@@ -64,8 +62,11 @@ summarize_go_module_analysis <- function(GO_analysis_data, GO_net_threshold = 2/
     module_data$type <- "Module"
     module_data$test <- "Module_Test"
 
+    # Adding duplicated module data to GO module results
     go_res$Module_mean_FC <- module_data[,c("mean_fc")]
     go_res$Module_adj_pvalue <- module_data[,c("adj.p.value")]
+
+    # Repeating the same two last steps for the full GO term data
     go_data <- GO_analysis_data[[3]]
     go_data <- go_data[sapply(go_res$term_id, function(term){which(go_data$term_id == term)}),]
     go_data$module <- go_res$module
@@ -74,13 +75,10 @@ summarize_go_module_analysis <- function(GO_analysis_data, GO_net_threshold = 2/
     go_res$GO_Term_mean_FC <- go_data[,c("mean_fc")]
     go_res$GO_Term_adj_pvalue <- go_data[,c("adj.p.value")]
 
-    go_module_sig <- apply(go_res[paste0(GO_net_test, "_adj_pvalue")], 1,
-                           function(p_vals){
-                               return(data.frame("significant" = (sum(p_vals <= adj.pvalue)/length(p_vals)) >= GO_net_threshold,
-                                      "significant_num" = sum(p_vals <= adj.pvalue)))
-                           }
-    )
-    go_module_sig <- do.call(rbind, go_module_sig)
+    #
+    go_module_sig <- data.frame("significant" = go_res$GO_module_adj_pvalue <= adj.pvalue,
+                                "significant_num" = as.numeric(go_res$GO_module_adj_pvalue <= adj.pvalue))
+
     go_res$go_module_sig <- go_module_sig$significant
 
     sig_res <- data.frame("module" = go_res$Module_adj_pvalue <= adj.pvalue,
@@ -131,8 +129,6 @@ summarize_go_module_analysis <- function(GO_analysis_data, GO_net_threshold = 2/
 significant_GO_module_table <- function(GO_analysis_data, sig_test_threshold = 2/3,
                                         adj.pvalue = 0.05, remove_go = TRUE){
     go_module_summary <- summarize_go_module_analysis(GO_analysis_data = GO_analysis_data,
-                                                      GO_net_threshold = 1,
-                                                      GO_net_test = "allDetected",
                                                       sig_test_threshold = sig_test_threshold,
                                                       adj.pvalue = adj.pvalue, remove_go = remove_go)
     go_results <- go_module_summary[["p_val_summary"]]
@@ -145,8 +141,7 @@ significant_GO_module_table <- function(GO_analysis_data, sig_test_threshold = 2
                   options = list(
                       columnDefs = list(
                                         list(visible = FALSE, targets = c(
-                                            "Module_adj_pvalue", "allDetected_adj_pvalue",
-                                            "allModule_adj_pvalue", "allSameGOnet_adj_pvalue",
+                                            "Module_adj_pvalue", "GO_module_adj_pvalue",
                                             "module_sig_color", "module_sig", "go_term_sig",
                                             "significant_module_terms", "go_term_sig_color",
                                             "significant_module_terms_color", "GO_Term_adj_pvalue"))
@@ -172,7 +167,6 @@ significant_violin_plot <- function(GO_analysis_data,
                                     sig_test = c("GO_module", "module", "GO_network"), adj.pvalue = 0.05,
                                     remove_go = TRUE, univariate_sig){
     go_module_summary <- summarize_go_module_analysis(GO_analysis_data = GO_analysis_data,
-                                                      GO_net_threshold = 1, GO_net_test = "allDetected",
                                                       sig_test_threshold = sig_test_threshold, sig_test = sig_test,
                                                       adj.pvalue = adj.pvalue, remove_go = remove_go)
     plot_data <- do.call(rbind, go_module_summary[["data_summary"]])
@@ -274,7 +268,6 @@ fc_distribution <- function(module_analysis_results, univariate_results,
                          test_plot = c("GO_Module_data", "Module_data", "GO_data", "Univariate")){
     summarized_res <- lapply(module_analysis_results, function(ctrs_res){
         summarize_go_module_analysis(ctrs_res,
-                                     GO_net_threshold = 1, GO_net_test = "allDetected",
                                      sig_test_threshold = sig_test_threshold, sig_test = sig_test,
                                      adj.pvalue = 0.05, remove_go = TRUE)
     })
@@ -317,8 +310,6 @@ fc_distribution <- function(module_analysis_results, univariate_results,
 significant_module_violin_plot <- function(GO_analysis_data, adj.pvalue = 0.05,
                                             remove_go = TRUE){
     go_module_summary <- summarize_go_module_analysis(GO_analysis_data = GO_analysis_data,
-                                                      GO_net_threshold = 1,
-                                                      GO_net_test = "allDetected",
                                                       sig_test_threshold = 1,
                                                       sig_test = c("GO_module"),
                                                       adj.pvalue = adj.pvalue, remove_go = remove_go)
@@ -375,9 +366,9 @@ module_go_term_network <- function(go_analysis_data, significant, ontology = "bp
     igraph_go <- graph_from_graphnel(igraph_go)
 
     lapply(go_analysis_data, function(ctrs){
-        module_num <- unique(ctrs$GO_module_results$allDetected$module)
+        module_num <- unique(ctrs$GO_module_results$module)
         found_modules <- lapply(module_num, function(module){
-            data_found <- ctrs$GO_module_results$allDetected[ctrs$GO_module_results$allDetected$module == module,]
+            data_found <- ctrs$GO_module_results[ctrs$GO_module_results$module == module,]
 
             data_found <- data_found[data_found$term_id %in% names(V(igraph_go)),]
             if(significant){
@@ -410,7 +401,6 @@ module_go_term_network <- function(go_analysis_data, significant, ontology = "bp
 
 #'@export
 results_plot <- function(module_analysis_results, univariate_results, output_dir){
-
     pdf(paste0(output_dir, "venn_diagram_GO_univariant_PPI_all_bg.pdf"))
     for(x in seq_along(module_analysis_results)){
         ctrs_results <- module_analysis_results[[x]]
@@ -430,12 +420,13 @@ results_plot <- function(module_analysis_results, univariate_results, output_dir
                                   sources = "GO:BP")
 
         print(ggvenn(list("Univariate GO" = univariate_enrich$result$term_id,
-                    "PPI GO" = ctrs_results$GO_module_results$allDetected$term_id[
-                        ctrs_results$GO_module_results$allDetected$adj.p.value <= 0.05])) +
+                    "PPI GO" = ctrs_results$GO_module_results$term_id[
+                        ctrs_results$GO_module_results$adj.p.value <= 0.05])) +
                   ggtitle(names(module_analysis_results)[[x]]) +
             theme(plot.title = element_text(hjust = 0.5)))
     }
     dev.off()
+
 
     module_analysis_results <- lapply(module_analysis_results, simplify_module_tests)
     for (i in seq_along(module_analysis_results)){
@@ -464,7 +455,7 @@ results_plot <- function(module_analysis_results, univariate_results, output_dir
         } else{
             append <- TRUE
         }
-        dt <- module_analysis_results[[x]]$GO_module_results$allDetected
+        dt <- module_analysis_results[[x]]$GO_module_results
         if(dim(dt)[1] == 0){next}
         addWorksheet(dt_workbook, sheetName = names(module_analysis_results)[x])
         setColWidths(dt_workbook, sheet = names(module_analysis_results)[x], cols = 5, widths = "auto")

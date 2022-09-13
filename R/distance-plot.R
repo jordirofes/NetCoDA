@@ -20,6 +20,7 @@ calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type
                 return(data.frame("FCdiff" = dt_dist,
                                 "Class" = class,
                                 "Type" = paste(class, type),
+                                "Class_Type" = paste(class, type),
                                 "Distance" = distance,
                                 "Id" = paste0(type, class)))
             } else{
@@ -51,37 +52,59 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
                               max_dist = max_dist, full_dt = full_dt,
                               class = class, type = "Random", id = id)
     })
-    return(do.call(rbind, fc_dt))
+    do.call(rbind, fc_dt)
 }
 
 .calculate_fc_distance <- function(data_fc, data_names, distMatrix, max_dist,
-                                  ntries, random, full_dt, class){
-    found_prots <- rownames(distMatrix) %in% data_names
+                                  ntries, random, full_dt, distance_score){
 
+    found_prots <- rownames(distMatrix) %in% data_names
     observedMatrix <- distMatrix[found_prots, found_prots]
     data_fc <- lapply(rownames(observedMatrix), function(x){data_fc[data_names == x,]})
     data_fc <- as.data.frame(do.call(rbind, data_fc))
     rownames(data_fc) <- rownames(observedMatrix)
 
-    ### Iterates along each group comparison
-    fc_mean_dist <- lapply(seq_along(data_fc), function(comp){
-        class <- class[[comp]]
-        dt <- .fc_diff_mat_calc(fc_vec = data_fc[,comp])
-        ### Calculates the observed fold change distribution or statistics
-        std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
-                                          max_dist = max_dist, full_dt = full_dt,
-                                          class = class, type = "Experimental",
-                                          id = class)
-        ### For each repetition searches the fold changes for each distance
-        if(random){
-            fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
-                                       class = class, full_dt = full_dt,
-                                       ntries = ntries, max_dist = max_dist)
-            std_dist <- rbind(fc_dt, std_dist)
+    switch(distance_score,
+        "fold change" = {
+            ### Iterates along each group comparison
+            fc_mean_dist <- lapply(seq_along(data_fc), function(comp){
+                class <- class[[comp]]
+                ctrs_dt <- data_fc[,comp]
+
+                dt <- .fc_diff_mat_calc(fc_vec = ctrs_dt)
+
+                ### Calculates the observed fold change distribution or statistics
+                std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
+                                                  max_dist = max_dist, full_dt = full_dt,
+                                                  class = class, type = "Experimental",
+                                                  id = class)
+                ### For each repetition searches the fold changes for each distance
+                if(random){
+                    fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
+                                                 class = class, full_dt = full_dt,
+                                                 ntries = ntries, max_dist = max_dist)
+                    std_dist <- rbind(fc_dt, std_dist)
+                }
+                std_dist
+            })
+            return(do.call(rbind, fc_mean_dist))
+        },
+        "correlation" = {
+            dt <- cor(t(data_fc))
+            std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
+                                              max_dist = max_dist, full_dt = full_dt,
+                                              class = "correlation", type = "Experimental",
+                                              id = "correlation")
+            ### For each repetition searches the fold changes for each distance
+            if(random){
+                fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
+                                             class = "correlation", full_dt = full_dt,
+                                             ntries = ntries, max_dist = max_dist)
+                std_dist <- rbind(fc_dt, std_dist)
+            }
+            std_dist
         }
-        std_dist
-    })
-    return(do.call(rbind, fc_mean_dist))
+    )
 }
 
 .fc_distance_plot <- function(mean_fc_dt, color = "Class", group = "Id", max_dist = 20, random,
@@ -110,8 +133,8 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
         }
     }
     if(distribution){
-        plot <- ggplot(data = plot_data, aes(y = as.factor(Distance),
-                                         x = as.numeric(abs(FCdiff)),
+        plot <- ggplot(data = plot_data, aes(x = as.factor(Distance),
+                                         y = as.numeric(abs(FCdiff)),
                                          color = .data[[color]])) + theme_minimal() + ylab("Distance") +
             xlab("Mean Absolute Fold Change difference")
         if(violin){
@@ -165,7 +188,7 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
 
 calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7, random = TRUE,
                                   ntries = 50, distribution = FALSE, violin = FALSE,
-                                  return_dt = FALSE, palette = FALSE){
+                                  return_dt = FALSE, palette = FALSE, distance_score = "fold change"){
     is_num <- sapply(data_fc,function(x){
         is.numeric(x)
     })
@@ -188,10 +211,9 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
     if(mat_dist < max_dist){
         max_dist <- mat_dist
     }
-
+    data_fc <- data_fc[is_num]
     data_fc <- subset(data_fc, data_names %in% rownames(distMatrix))
 
-    data_fc <- data_fc[is_num]
     class <- colnames(data_fc)
 
     data_names <- data_names[data_names %in% rownames(distMatrix)]
@@ -199,7 +221,7 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
 
     mean_fc_dt <- .calculate_fc_distance(data_fc = data_fc, data_names = data_names,
         distMatrix = distMatrix, max_dist = max_dist, ntries = ntries,
-        random = random, full_dt = distribution, class = class)
+        random = random, full_dt = distribution, distance_score = distance_score)
 
     mean_fc_dist_plot <- .fc_distance_plot(mean_fc_dt = mean_fc_dt, max_dist = max_dist,
                                         random = random, distribution = distribution,
