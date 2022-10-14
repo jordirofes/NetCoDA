@@ -12,27 +12,35 @@
     return(fc_diff)
 }
 
-calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type = "Experimental", id){
+calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type = "Experimental", rep_id){
     std_dist <- lapply(1:max_dist, function(distance){
-            dt_dist <- as.numeric(as.vector(dt[distMatrix == distance]))
-            dt_dist <- dt_dist[!is.na(dt_dist)]
-            if(full_dt){
-                return(data.frame("FCdiff" = dt_dist,
-                                "Class" = class,
-                                "Type" = paste(class, type),
-                                "Class_Type" = paste(class, type),
-                                "Distance" = distance,
-                                "Id" = paste0(type, class)))
-            } else{
-                return(data.frame("MeanAbsFCdifference" = mean(abs(dt_dist)),
-                                "StandardError" = sd(dt_dist)/sqrt(length(dt_dist)),
-                                "Class" = class,
-                                "Type" = type,
-                                "Class_Type" = paste(class, type),
-                                "Distance" = distance,
-                                "Id" = paste0(type, "_", id)))
-            }
-        })
+        dt_dist <- as.numeric(as.vector(dt[distMatrix == distance]))
+        # dt_dist <- unique(dt_dist[!is.na(dt_dist)])
+        dt_dist <- dt_dist[!is.na(dt_dist)]
+        # We eliminate 0 and 1, counting they are duplicated fold-changes or correlations
+        if(class == "correlation"){
+            dt_dist <- dt_dist[!(dt_dist == 1)]
+        } else{
+            dt_dist <- dt_dist[!(dt_dist == 0)]
+        }
+
+        if(full_dt){
+            return(data.frame("FCdiff" = dt_dist,
+                              "Class" = class,
+                              "Type" = paste(class, type),
+                              "Class_Type" = paste(class, type),
+                              "Distance" = distance,
+                              "Id" = paste0(type, class)))
+        } else{
+            return(data.frame("MeanAbsFCdifference" = mean(abs(dt_dist)),
+                              "StandardError" = sd(dt_dist)/sqrt(length(dt_dist)),
+                              "Class" = class,
+                              "Type" = type,
+                              "Class_Type" = paste(class, type),
+                              "Distance" = distance,
+                              "Id" = paste0(type, "_", rep_id)))
+        }
+    })
     std_dist <- do.call(rbind, std_dist)
     return(std_dist)
 }
@@ -45,30 +53,32 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
     })
     # fc_dt <- bplapply(seq_len(ncol(rep_idx)), FUN = mean_fc_for_each_random_iteration, fc_pos_list = fc_pos_list,
     #                   full_dt = full_dt,  max_dist = max_dist,  rep_idx = rep_idx, dt = dt, class = class)
-    fc_dt <- lapply(seq_len(ncol(rep_idx)), function(id){
-        message(id)
-        rand_seq <- rep_idx[,id]
+    fc_dt <- lapply(seq_len(ncol(rep_idx)), function(rep_id){
+        message(rep_id)
+        rand_seq <- rep_idx[,rep_id]
         calc_observed_fc_dist(dt = dt, distMatrix = distMatrix[rand_seq, rand_seq],
                               max_dist = max_dist, full_dt = full_dt,
-                              class = class, type = "Random", id = id)
+                              class = class, type = "Random", rep_id = rep_id)
     })
     do.call(rbind, fc_dt)
 }
 
 .calculate_fc_distance <- function(data_fc, data_names, distMatrix, max_dist,
                                   ntries, random, full_dt, distance_score){
-
+    ctrs_name <- colnames(data_fc)
     found_prots <- rownames(distMatrix) %in% data_names
     observedMatrix <- distMatrix[found_prots, found_prots]
     data_fc <- lapply(rownames(observedMatrix), function(x){data_fc[data_names == x,]})
     data_fc <- as.data.frame(do.call(rbind, data_fc))
+    colnames(data_fc) <- ctrs_name
     rownames(data_fc) <- rownames(observedMatrix)
 
     switch(distance_score,
         "fold change" = {
+            ctrs_names <- colnames(data_fc)
             ### Iterates along each group comparison
             fc_mean_dist <- lapply(seq_along(data_fc), function(comp){
-                class <- class[[comp]]
+                ctrs_name <- ctrs_names[comp]
                 ctrs_dt <- data_fc[,comp]
 
                 dt <- .fc_diff_mat_calc(fc_vec = ctrs_dt)
@@ -76,12 +86,12 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
                 ### Calculates the observed fold change distribution or statistics
                 std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
                                                   max_dist = max_dist, full_dt = full_dt,
-                                                  class = class, type = "Experimental",
-                                                  id = class)
+                                                  class = ctrs_name, type = "Experimental",
+                                                  rep_id = ctrs_name)
                 ### For each repetition searches the fold changes for each distance
                 if(random){
                     fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
-                                                 class = class, full_dt = full_dt,
+                                                 class = ctrs_name, full_dt = full_dt,
                                                  ntries = ntries, max_dist = max_dist)
                     std_dist <- rbind(fc_dt, std_dist)
                 }
@@ -94,7 +104,7 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
             std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
                                               max_dist = max_dist, full_dt = full_dt,
                                               class = "correlation", type = "Experimental",
-                                              id = "correlation")
+                                              rep_id = "correlation")
             ### For each repetition searches the fold changes for each distance
             if(random){
                 fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
@@ -146,7 +156,7 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
         plot <- ggplot(data = plot_data, aes(x = as.factor(Distance),
                                              y = as.numeric(MeanAbsFCdifference),
                                              color = .data[[color]], group = .data[[group]])) + theme_minimal() +
-            xlab("Distance") + ylab("Mean Absolute Fold Change difference") +
+            xlab("Distance") + ylab("Mean Absolute Score") +
             geom_errorbar(aes(ymin = as.numeric(MeanAbsFCdifference) - as.numeric(StandardError),
                         ymax = as.numeric(MeanAbsFCdifference) + as.numeric(StandardError)), width=.1) +
             geom_point() + geom_line()
@@ -203,7 +213,6 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
         data_names <- data_names
     }
     distMatrix <- distances(prot_graph, v=V(prot_graph), to=V(prot_graph))
-
     distMatrix[upper.tri(distMatrix)] <- Inf
     mat_dist <- unique(as.vector(distMatrix))
     mat_dist <- mat_dist[!is.infinite(mat_dist)]
@@ -213,8 +222,6 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
     }
     data_fc <- data_fc[is_num]
     data_fc <- subset(data_fc, data_names %in% rownames(distMatrix))
-
-    class <- colnames(data_fc)
 
     data_names <- data_names[data_names %in% rownames(distMatrix)]
     rownames(data_fc) <- data_names

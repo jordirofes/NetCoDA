@@ -256,50 +256,127 @@ significant_violin_plot <- function(GO_analysis_data,
 #'@param GO_analysis_data The GO module results object.
 #'@param univariate_results A data frame with rownames as the data identifiers (uniprots),
 #'a column with name log2FC with the log2 fold-changes and a column with name
-#'adj.P.Val with the resulting p-values.
-#'@param sig_test_threshold The percentage of tests that should be significant to report.
-#'@param sig_test A vector that indicates the tests where the threshold will be applied.
-#' One or many of: `GO_module`, `module` and `GO_network`.
-#'@param adj.pvalue The adjusted p-value to report a test as significant.
-#'@param remove_go A boolean to remove non-significant results in the results.
 #'@param test_plot The fold-change distribution of which data will be plotted.
-fc_distribution <- function(module_analysis_results, univariate_results,
-                         sig_test_threshold = 2/3, sig_test = c("GO_module", "module", "GO_network"),
-                         test_plot = c("GO_Module_data", "Module_data", "GO_data", "Univariate")){
-    summarized_res <- lapply(module_analysis_results, function(ctrs_res){
-        summarize_go_module_analysis(ctrs_res,
-                                     sig_test_threshold = sig_test_threshold, sig_test = sig_test,
-                                     adj.pvalue = 0.05, remove_go = TRUE)
+fc_distribution <- function(GO_analysis_data, univariate_results, ctrs_name,
+                         test_plot = c("GO_module_results", "module_results", "GO_network_results", "Univariate")){
+    summarized_res <- lapply(GO_analysis_data[1:3], function(test_dt){
+        test_dt[test_dt$adj.p.value <= 0.05 & !is.na(test_dt$adj.p.value),]
     })
 
-    sig_prots <- lapply(seq_along(summarized_res), function(ctrs_res_id){
-        ctrs_res <- summarized_res[[ctrs_res_id]]
-        prot_res <- lapply(names(ctrs_res$data_summary), function(dt_res_id){
-            dt_res <- ctrs_res$data_summary[[dt_res_id]]
-            unis <- unique(unlist(strsplit(dt_res$data_names[dt_res$significant],split = ";")))
-            if(is.null(unis)){return(NULL)}
-            data.frame("sig_prots" = unis, "type" = dt_res_id)
-        })
-        prot_res <- do.call(rbind, prot_res)
-        sars_ctrs <- univariate_results[[ctrs_res_id]]
-        prot_res$prot_fc <- unlist(sapply(prot_res$sig_prots, function(prot){
-            sars_ctrs$logFC[rownames(sars_ctrs) == prot]
-        }))
+    sig_prots <- lapply(names(summarized_res), function(test_id){
+        test_res <- summarized_res[[test_id]]
+        unis <- unique(unlist(strsplit(test_res$data_names,split = ";")))
+        if(is.null(unis)){return(NULL)}
+        data.frame("prots" = unis, "type" = test_id)
+    })
+    sig_prots <- do.call(rbind, sig_prots)
 
-        rbind(prot_res, data.frame("sig_prots" = rownames(sars_ctrs)[sars_ctrs$adj.P.Val <= 0.05],
-                                   "type" = "Univariate",
-                                   "prot_fc" = sars_ctrs$logFC[sars_ctrs$adj.P.Val <= 0.05]))
-    })
-    names(sig_prots) <- names(summarized_res)
-    lapply(seq_along(sig_prots), function(fc_data_id){
-        fc_data <- sig_prots[[fc_data_id]]
-        fc_data <- fc_data[fc_data$type %in% test_plot,]
-        # ggplot(fc_data) + geom_histogram(aes(x = abs(prot_fc), fill = type, alpha = 0.8), binwidth = 0.1, position = "identity") +
-        #     theme_minimal() + ggtitle(names(sig_prots)[fc_data_id])
-        ggplot(fc_data) + geom_boxplot(aes(x = type, y = abs(prot_fc), fill = type, alpha = 0.8), binwidth = 0.1, position = "identity") +
-            theme_minimal() + ggtitle(names(sig_prots)[fc_data_id])
-    })
+    prot_list <- univariate_results$logFC
+    names(prot_list) <- rownames(univariate_results)
+
+    sig_prots$prot_fc <- prot_list[sig_prots$prots]
+
+    if(!any(univariate_results$adj.P.Val <= 0.05)){
+        univariate_plot_dt <- data.frame("prots" = character(0),
+                                         "type" = character(0),
+                                         "prot_fc" = character(0))
+    } else{
+        univariate_plot_dt <- data.frame("prots" = rownames(univariate_results)[univariate_results$adj.P.Val <= 0.05],
+                                         "type" = "Univariate",
+                                         "prot_fc" = univariate_results$logFC[univariate_results$adj.P.Val <= 0.05])
+    }
+    prot_dt <- rbind(sig_prots, univariate_plot_dt)
+
+    prot_dt <- prot_dt[prot_dt$type %in% test_plot,]
+
+    ggplot(prot_dt) + geom_boxplot(aes(x = type, y = abs(prot_fc), fill = type), position = "identity") +
+        theme_minimal() + ggtitle(ctrs_name) + ylab("Absolute log2 Fold-Change from significant proteins") + xlab("") + theme(legend.position = "none")
 }
+
+#'@export
+#'@title GO module results distribution plot
+#'@description Creates a fold-change distribution plot with the PPI module analysis results and univariate results.
+#'@param GO_analysis_data The GO module results object.
+#'@param univariate_results A data frame with rownames as the data identifiers (uniprots),
+#'a column with name log2FC with the log2 fold-changes and a column with name
+#'@param test_plot The fold-change distribution of which data will be plotted.
+uniprot_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name){
+    test_dt <- GO_analysis_data[[2]]
+    test_dt <- test_dt[test_dt$adj.p.value <= 0.05 & !is.na(test_dt$adj.p.value),]
+
+    ppi_unis <- unique(unlist(strsplit(test_dt$data_names,split = ";")))
+
+    univariate_uniprots <- rownames(univariate_results)[univariate_results$adj.P.Val <= 0.05]
+
+    if(length(ppi_unis) == 0 & length(univariate_uniprots) == 0){return(NULL)}
+    rotation_degree <- ifelse(length(univariate_uniprots) < length(ppi_unis), 180, 0)
+
+    venn_plot <- VennDiagram::draw.pairwise.venn(area1 = length(univariate_uniprots), area2 =length(ppi_unis),
+                                    cross.area = length(intersect(ppi_unis, univariate_uniprots)),
+                                    category = c("Univariate Uniprots", "PPI Uniprots"),
+                                    fill = c("indianred1", "steelblue1"), ind = FALSE, lty = "blank", cat.pos = 12,
+                                    rotation.degree = rotation_degree)
+    venn_plot <- as_ggplot(venn_plot)
+    venn_plot + ggtitle(ctrs_name) +
+        theme(plot.title = element_text(hjust = 0.5))
+}
+
+#'@export
+#'@title GO module results distribution plot
+#'@description Creates a fold-change distribution plot with the PPI module analysis results and univariate results.
+#'@param GO_analysis_data The GO module results object.
+#'@param univariate_results A data frame with rownames as the data identifiers (uniprots),
+#'a column with name log2FC with the log2 fold-changes and a column with name
+#'@param test_plot The fold-change distribution of which data will be plotted.
+go_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name, enrich_test,
+                            ontology = "BP", organism_ora = "hsapiens", organism_gsea = "org.Hs.eg.db"){
+    switch(enrich_test, "ora" = {
+        univ_res_ordered <- univariate_results[order(univariate_results$adj.P.Val), , drop = FALSE]
+        enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$adj.P.Val <= 0.05]
+
+        if(length(enrich_unis) == 0){
+            set1 <- character(0)
+        } else{
+            ontology <- paste0("GO:", ontology)
+            univariate_enrich <- gost(enrich_unis, custom_bg = rownames(univ_res_ordered),
+                                      organism = organism_ora, correction_method = "gSCS",
+                                      sources = ontology)
+            set1 <- univariate_enrich$result$term_id
+        }
+
+    }, "gsea" = {
+        univariate_results <- univariate_results[!is.na(univariate_results$logFC),]
+
+        gene_list <- univariate_results$logFC[order(univariate_results$logFC, decreasing = TRUE)]
+        names(gene_list) <- rownames(univariate_results)[order(univariate_results$logFC, decreasing = TRUE)]
+        gse_res <- gseGO(geneList=gene_list,
+              ont = ontology,
+              keyType = "UNIPROT",
+              minGSSize = 3,
+              maxGSSize = 800,
+              pvalueCutoff = 0.05,
+              verbose = TRUE,
+              OrgDb = organism_gsea,
+              pAdjustMethod = "BH", seed = TRUE)
+        set1 <- gse_res@result$ID
+    })
+
+    set2 <- GO_analysis_data$GO_module_results$term_id[GO_analysis_data$GO_module_results$adj.p.value <= 0.05]
+    if(length(set1) == 0 & length(set2) == 0){return(NULL)}
+    rotation_degree <- ifelse(length(set1) < length(set2), 180, 0)
+
+
+    venn_plot <- VennDiagram::draw.pairwise.venn(length(set1), length(set2), length(intersect(set1, set2)),
+                                                 category = c("Univariate GOs", "PPI GOs"),
+                                                 fill = c("indianred1", "steelblue1"),
+                                                 ind = FALSE, lty = "blank", cat.pos = 12,
+                                                 rotation.degree = rotation_degree)
+    venn_plot <- as_ggplot(venn_plot)
+    venn_plot + ggtitle(ctrs_name) +
+              theme(plot.title = element_text(hjust = 0.5))
+}
+
+
 
 #'@export
 #'@title GO module results violin plots for each module plot
@@ -401,32 +478,49 @@ module_go_term_network <- function(go_analysis_data, significant, ontology = "bp
 
 #'@export
 results_plot <- function(module_analysis_results, univariate_results, output_dir){
-    pdf(paste0(output_dir, "venn_diagram_GO_univariant_PPI_all_bg.pdf"))
+    pdf(paste0(output_dir, "venn_diagram_GO_ORA_PPI_all_bg.pdf"))
     for(x in seq_along(module_analysis_results)){
         ctrs_results <- module_analysis_results[[x]]
+        univariate_dt <- univariate_results[[x]]
 
-        univ_res_ordered <- univariate_results[[x]][order(univariate_results[[x]]$adj.P.Val),]
-        if(sum(univ_res_ordered$adj.P.Val <= 0.05, na.rm = TRUE) > 200){
-            enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$adj.P.Val <= 0.05]
-        } else if((sig_p_val <- sum(univ_res_ordered$P.Value <= 0.05, na.rm = TRUE)) > 100 &
-                  (sig_p_val/nrow(univ_res_ordered)) < 0.2){
-            enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$P.Value <= 0.05]
-        } else{
-            enrich_unis <- rownames(univ_res_ordered)[1:round(nrow(univ_res_ordered)*0.1, digits = 0)]
-        }
-
-        univariate_enrich <- gost(enrich_unis,
-                                  organism = "hsapiens", correction_method = "gSCS",
-                                  sources = "GO:BP")
-
-        print(ggvenn(list("Univariate GO" = univariate_enrich$result$term_id,
-                    "PPI GO" = ctrs_results$GO_module_results$term_id[
-                        ctrs_results$GO_module_results$adj.p.value <= 0.05])) +
-                  ggtitle(names(module_analysis_results)[[x]]) +
-            theme(plot.title = element_text(hjust = 0.5)))
+        print(go_overlap_venn(GO_analysis_data = ctrs_results,
+                              univariate_results = univariate_dt,
+                              ctrs_name = names(module_analysis_results)[x],
+                              enrich_test = "ora"))
     }
     dev.off()
 
+    pdf(paste0(output_dir, "venn_diagram_GO_GSEA_PPI_all_bg.pdf"))
+    for(x in seq_along(module_analysis_results)){
+        ctrs_results <- module_analysis_results[[x]]
+        univariate_dt <- univariate_results[[x]]
+
+        print(go_overlap_venn(GO_analysis_data = ctrs_results,
+                              univariate_results = univariate_dt,
+                              ctrs_name = names(module_analysis_results)[x],
+                              enrich_test = "gsea"))
+    }
+    dev.off()
+
+    pdf(paste0(output_dir, "venn_diagram_Uniprot_univariant_PPI_all_bg.pdf"))
+    for(x in seq_along(module_analysis_results)){
+        ctrs_results <- module_analysis_results[[x]]
+        univariate_dt <- univariate_results[[x]]
+        print(uniprot_overlap_venn(ctrs_results, univariate_dt, names(module_analysis_results)[x]))
+    }
+    dev.off()
+
+    pdf(paste0(output_dir, "distribution_fc_all_bg.pdf"))
+    for(x in seq_along(module_analysis_results)){
+        ctrs_results <- module_analysis_results[[x]]
+
+        univariate_dt <- univariate_results[[x]]
+
+        print(fc_distribution(GO_analysis_data = ctrs_results,
+                            test_plot = c("GO_module_results", "Univariate"),
+                            univariate_results = univariate_dt, ctrs_name = names(module_analysis_results)[x]))
+    }
+    dev.off()
 
     module_analysis_results <- lapply(module_analysis_results, simplify_module_tests)
     for (i in seq_along(module_analysis_results)){
@@ -465,5 +559,113 @@ results_plot <- function(module_analysis_results, univariate_results, output_dir
     saveWorkbook(dt_workbook,
                  file = paste0(output_dir, "Sars_CoV_PPI_results.xlsx"),
                  overwrite = TRUE)
+}
 
+#'@export
+compare_ctrs_lollipop <- function(GO_analysis_data_list, adj.pvalue = 0.05,
+                                  remove_go = TRUE, dt_colors = c("steelblue1", "indianred1")){
+    go_module_summary <- lapply(GO_analysis_data_list, ProteoNet:::summarize_go_module_analysis,
+                                sig_test_threshold = 1,
+                                sig_test = c("GO_module"),
+                                adj.pvalue = adj.pvalue, remove_go = remove_go)
+    plot_data <-  lapply(go_module_summary, function(x){
+        x[["data_summary"]]$GO_Module_data
+    })
+    plot_data <- do.call(rbind, plot_data)
+    plot_data$module_term <- paste(plot_data[["module"]], plot_data[["term_id"]], sep = "_")
+    plot_data$module_term_description <-
+        paste(plot_data[["module"]], plot_data[["term_description"]], sep = "_")
+    # GO_module_data <- GO_analysis_data$
+    if(dim(plot_data)[1] == 0){
+        #stop("No significant module terms were found, you may try reducing the thresholds")
+        return(NULL)
+    }
+
+    plot_data <- plot_data[!is.na(plot_data$data_fc) & !plot_data$data_fc == "NA",]
+    plot_data$mean_fc <- as.numeric(plot_data$mean_fc)
+
+    # Ordering the factor
+    ctrs_dt <- lapply(unique(plot_data$contrast), function(x){
+        ctrs_dt <- plot_data[plot_data$contrast == x,]
+        ctrs_dt$module_term_description[order(ctrs_dt$mean_fc, decreasing = TRUE)]
+    })
+    names(ctrs_dt) <- unique(plot_data$contrast)
+
+
+    if(length(ctrs_dt) == 0){return(NULL)}
+    if(length(ctrs_dt) == 1){
+        ctrs_dt[[2]] <- character(0)
+        dt_colors[2] <- "white"
+    }
+    set_1 <- setdiff(ctrs_dt[[2]], ctrs_dt[[1]])
+    set_2 <- setdiff(ctrs_dt[[1]], ctrs_dt[[2]])
+    set_intersect <- intersect(ctrs_dt[[1]], ctrs_dt[[2]])
+
+    ordered_dt <- c(set_1, set_2, set_intersect)
+
+    plot_data$module_term_description <- factor(plot_data$module_term_description, levels = ordered_dt, ordered = TRUE)
+
+    p_d <- ggplot(plot_data, aes(x = mean_fc, y = module_term_description)) +
+        geom_point(aes(color = contrast), size = 8) +
+        geom_segment(aes(x = 0, xend = mean_fc,
+                         y = module_term_description,
+                         yend = module_term_description,
+                         color = contrast), alpha = 0.9, size = 1.5) +
+        geom_vline(xintercept = 0) +
+        geom_text(aes(x = mean_fc, y = module_term_description,
+                      label = round(mean_fc, 1)), color = "white", size = 3.25) +
+        theme_minimal() +
+        theme(legend.position="bottom",
+              plot.title = element_text(hjust = 0.5), axis.text.y.left = element_text(margin = margin(t = 100, b = 100, r = 10, l = 10))) +
+        xlab("Mean log2 Fold-Change") +
+        ylab("Module Term Description") + scale_color_manual(name = "Contrasts", labels = unique(plot_data$contrast), values = dt_colors)
+
+    venn_dt <- lapply(unique(plot_data$contrast), function(x){plot_data$module_term_description[plot_data$contrast == x]})
+    names(venn_dt) <- unique(plot_data$contrast)
+    rotation_degree <- ifelse(length(set_1) < length(set_2), 180, 0)
+    venn_plot <- VennDiagram::draw.pairwise.venn(area1 = length(ctrs_dt[[2]]), area2 = length(ctrs_dt[[1]]),
+                                                 cross.area = length(set_intersect), fill = dt_colors, lty = "blank",
+                                                 cex = 0, label.col = c(dt_colors[1], "thistle", dt_colors[2]),
+                                                 rotation.degree = rotation_degree, ind = FALSE)
+    plot_grid(p_d, plot_grid(venn_plot, nrow = 8, ncol = 1), rel_widths = c(7, 1))
+}
+
+#'@export
+compare_contrasts_plot <- function(GO_contrast_list, contrast_list, output_dir, output_name = "compared_contrasts_lollipop.pdf",
+                                   simplify_go = TRUE, combine_pdf = FALSE, ...){
+    if(!all(sapply(contrast_list, length) == 2)){stop("All elements from the contrast list must be of length 2")}
+
+    contrast_vals <- unlist(contrast_list)
+    if(any(is.na(contrast_vals))){stop("NA values detected in the contrast list")}
+
+    if(is.numeric(contrast_vals)){
+        if(any(contrast_vals <= 0) | contrast_vals > length(GO_contrast_list)){stop("Invalid contrast index")}
+    } else{
+        if(!all(contrast_vals %in% names(GO_contrast_list))){stop("Invalid contrast names")}
+    }
+
+    if(simplify_go){
+        GO_contrast_list <- lapply(GO_contrast_list, simplify_module_tests)
+    }
+    for(contrast_vec in contrast_list){
+        GO_contrast_dt <- GO_contrast_list[contrast_vec]
+        term_num <- length(unique(unlist(sapply(GO_contrast_dt, function(x){x$GO_module_results$term_id}))))
+        if(term_num < 20){
+            plot_size <- 7
+        } else if(term_num >= 20 & term_num <= 100){
+            plot_size <- 15
+        } else{
+            plot_size <- 50
+        }
+        pdf(paste0(output_dir, paste0(names(GO_contrast_dt), collapse = "_"), "_", output_name),
+            width = plot_size, height = plot_size)
+        print(compare_ctrs_lollipop(GO_contrast_dt, ...))
+        dev.off()
+    }
+    if(combine_pdf){
+        created_files <- list.files(output_dir, pattern = output_name, full.names = TRUE)
+        qpdf::pdf_combine(created_files,
+                          output = paste0(output_dir, output_name))
+        unlink(created_files)
+    }
 }

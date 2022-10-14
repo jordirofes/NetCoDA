@@ -14,7 +14,8 @@ calc_fc_distance_plot(
   distribution = FALSE,
   violin = FALSE,
   return_dt = FALSE,
-  palette = FALSE
+  palette = FALSE,
+  distance_score = "fold change"
 )
 }
 \arguments{
