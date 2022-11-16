@@ -15,7 +15,7 @@
 calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type = "Experimental", rep_id){
     std_dist <- lapply(1:max_dist, function(distance){
         dt_dist <- as.numeric(as.vector(dt[distMatrix == distance]))
-        # dt_dist <- unique(dt_dist[!is.na(dt_dist)])
+        #dt_dist <- unique(dt_dist[!is.na(dt_dist)])
         dt_dist <- dt_dist[!is.na(dt_dist)]
         # We eliminate 0 and 1, counting they are duplicated fold-changes or correlations
         if(class == "correlation"){
@@ -202,7 +202,7 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
     is_num <- sapply(data_fc,function(x){
         is.numeric(x)
     })
-
+    # Checks where are the data names
     if("only" %in% data_names & length(which(!is_num)) == 1){
         data_names <- which(!is_num)
         data_names <- data_fc[[data_names]]
@@ -212,6 +212,7 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
     } else if(is.character(data_names) & length(data_names) != 1){
         data_names <- data_names
     }
+    # Calculates all distances
     distMatrix <- distances(prot_graph, v=V(prot_graph), to=V(prot_graph))
     distMatrix[upper.tri(distMatrix)] <- Inf
     mat_dist <- unique(as.vector(distMatrix))
@@ -221,6 +222,7 @@ calc_fc_distance_plot <- function(data_fc, data_names, prot_graph, max_dist = 7,
         max_dist <- mat_dist
     }
     data_fc <- data_fc[is_num]
+    # We subset the data with the proteins found in the network
     data_fc <- subset(data_fc, data_names %in% rownames(distMatrix))
 
     data_names <- data_names[data_names %in% rownames(distMatrix)]

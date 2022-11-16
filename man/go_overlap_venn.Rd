@@ -4,7 +4,15 @@
 \alias{go_overlap_venn}
 \title{GO module results distribution plot}
 \usage{
-go_overlap_venn(GO_analysis_data, univariate_results, ctrs_name, enrich_test)
+go_overlap_venn(
+  GO_analysis_data,
+  univariate_results,
+  ctrs_name,
+  enrich_test,
+  ontology = "BP",
+  organism_ora = "hsapiens",
+  organism_gsea = "org.Hs.eg.db"
+)
 }
 \arguments{
 \item{GO_analysis_data}{The GO module results object.}

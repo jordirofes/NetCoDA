@@ -14,21 +14,28 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
     go_network <- makeGOGraph(ontology)
     go_network <- graph_from_graphnel(go_network)
     go_module_data <- GO_analysis_data$GO_module_results[GO_analysis_data$GO_module_results$adj.p.value <= 0.05,]
-    go_module_selected_terms <- lapply(unique(go_module_data$module), function(module){
-        module_terms <- go_module_data$term_id[go_module_data$module == module]
-        module_terms <- module_terms[module_terms %in% names(V(go_network))]
-        filtered_graph <- subgraph(go_network, vids = module_terms)
-        degree_dist <- degree(filtered_graph, mode = go_type)
-        names(degree_dist)[degree_dist == 0]
-    })
-    go_module_selected_terms <- unique(unlist(go_module_selected_terms))
 
-    go_module_data <- go_module_data[go_module_data$term_id %in%
-                                         go_module_selected_terms,]
+    go_module_data <- lapply(unique(go_module_data$module), function(module){
+        module_data <- go_module_data[go_module_data$module == module,]
+        specific_go <- simplify_go_vector(go_vector = module_data$term_id, ontology = ontology,
+                           go_type = go_type, go_network = go_network)
+        module_data[module_data$term_id %in% specific_go]
+    })
+    go_module_data <- do.call(rbind, go_module_data)
     GO_analysis_data$GO_module_results <- go_module_data
     GO_analysis_data
 }
 
+simplify_go_vector <- function(go_vector, ontology, go_type, go_network){
+    if(missing(go_network)){
+        go_network <- makeGOGraph(ontology)
+        go_network <- graph_from_graphnel(go_network)
+    }
+    go_vector <- go_vector[go_vector %in% names(V(go_network))]
+    filtered_graph <- subgraph(go_network, vids = go_vector)
+    degree_dist <- degree(filtered_graph, mode = go_type)
+    names(degree_dist)[degree_dist == 0]
+}
 
 summarize_go_module_analysis <- function(GO_analysis_data,
                                         sig_test_threshold = 2/3,
@@ -37,7 +44,6 @@ summarize_go_module_analysis <- function(GO_analysis_data,
                                         remove_go = TRUE){
     # Extract GO module results
     go_module_data <- GO_analysis_data[[2]]
-
     # If no significant data in GO was found return empty data frames
     if(dim(go_module_data)[1] == 0){
         return(list(data_summary = list(GO_Module_data = data.frame(),
@@ -67,33 +73,36 @@ summarize_go_module_analysis <- function(GO_analysis_data,
     go_res$Module_adj_pvalue <- module_data[,c("adj.p.value")]
 
     # Repeating the same two last steps for the full GO term data
+    # Duplicating GO general data for each GO in the modules
     go_data <- GO_analysis_data[[3]]
     go_data <- go_data[sapply(go_res$term_id, function(term){which(go_data$term_id == term)}),]
     go_data$module <- go_res$module
     go_data$type <- "GO Term"
 
+    # Adding GO data to final result matrix
     go_res$GO_Term_mean_FC <- go_data[,c("mean_fc")]
     go_res$GO_Term_adj_pvalue <- go_data[,c("adj.p.value")]
 
-    #
     go_module_sig <- data.frame("significant" = go_res$GO_module_adj_pvalue <= adj.pvalue,
                                 "significant_num" = as.numeric(go_res$GO_module_adj_pvalue <= adj.pvalue))
 
     go_res$go_module_sig <- go_module_sig$significant
 
+    # Calculating which GO to keep depending on thresholds and tests
     sig_res <- data.frame("module" = go_res$Module_adj_pvalue <= adj.pvalue,
                           "GO_module" = go_module_sig$significant,
                           "GO_network" = go_res$GO_Term_adj_pvalue <= adj.pvalue)
-
     significant_module_terms <- apply(sig_res[sig_test], 1, function(p_vals){
         sum(p_vals)/length(p_vals) >= sig_test_threshold
     })
 
+    # Adding the final significant GO to keep in the final results matrix
     go_res$module_sig <- sig_res$module
     go_res$go_term_sig <- sig_res$GO_network
     go_res$significant_module_terms <- significant_module_terms
     go_res$significant_go_module_terms_num <- go_module_sig[["significant_num"]]
 
+    # Adding the final significant GO to keep in each data frame
     module_data$significant <- sig_res$module
     module_data$significant_num <- as.numeric(sig_res$module)
 
@@ -103,6 +112,7 @@ summarize_go_module_analysis <- function(GO_analysis_data,
     go_module_data$significant <- go_module_sig[["significant"]]
     go_module_data$significant_num <- go_module_sig[["significant_num"]]
 
+    # Return the whole data frames and optionally remove non-significant GO in the results
     if(remove_go){
         full_summary <- list(data_summary = list(GO_Module_data = go_module_data[significant_module_terms,],
                                                  Module_data = module_data[significant_module_terms,],
@@ -223,13 +233,13 @@ significant_violin_plot <- function(GO_analysis_data,
               "Significant Protein"   = "black"
             )
         shapes <- c(
-              "GO Term"   = 19,
-              "GO Term Module"    = 19,
+              "GO Term" = 19,
+              "GO Term Module" = 19,
               "Module" = 19,
-              "Significant Protein"  = 17
+              "Significant Protein" = 17
             )
         sizes <- c(
-              "GO Term"   = 1,
+              "GO Term" = 1,
               "GO Term Module" = 1,
               "Module" = 1,
               "Significant Protein" = 3
@@ -385,11 +395,13 @@ go_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name, enr
 #'@param adj.pvalue The adjusted p-value to report a test as significant.
 #'@param remove_go A boolean to remove non-significant results in the results.
 significant_module_violin_plot <- function(GO_analysis_data, adj.pvalue = 0.05,
-                                            remove_go = TRUE){
+                                            remove_go = TRUE, sig_test_threshold = 1,
+                                           sig_test = c("GO_module")){
     go_module_summary <- summarize_go_module_analysis(GO_analysis_data = GO_analysis_data,
-                                                      sig_test_threshold = 1,
-                                                      sig_test = c("GO_module"),
-                                                      adj.pvalue = adj.pvalue, remove_go = remove_go)
+                                                      sig_test_threshold = sig_test_threshold,
+                                                      sig_test = sig_test,
+                                                      adj.pvalue = adj.pvalue,
+                                                      remove_go = remove_go)
     plot_data <-  go_module_summary[["data_summary"]]$GO_Module_data
     # GO_module_data <- GO_analysis_data$
     if(dim(plot_data)[1] == 0){
@@ -419,11 +431,11 @@ significant_module_violin_plot <- function(GO_analysis_data, adj.pvalue = 0.05,
         dt_term$data_fc <- as.numeric(dt_term$data_fc)
 
         ggplot(dt_term) +
-            geom_boxplot(aes(x=data_fc, y=term_description, fill=log10(as.numeric(adj.pvalue)))) +
+            geom_boxplot(aes(x=data_fc, y=term_description)) +
             geom_vline(xintercept = 0) +
             theme_minimal() +
-            scale_fill_viridis_c(name = "log10(Adj. p-value)", option = "magma",
-                                 limits = c(min(log10(as.numeric(dt_term$adj.pvalue))), 0))+
+            # scale_fill_viridis_c(name = "log10(Adj. p-value)", option = "magma",
+            #                      limits = c(min(log10(as.numeric(dt_term$adj.pvalue))), 0))+
             ggtitle(label = paste("Module", unique(module))) +
             theme(legend.position="bottom")
 
@@ -477,52 +489,57 @@ module_go_term_network <- function(go_analysis_data, significant, ontology = "bp
 }
 
 #'@export
-results_plot <- function(module_analysis_results, univariate_results, output_dir){
-    pdf(paste0(output_dir, "venn_diagram_GO_ORA_PPI_all_bg.pdf"))
-    for(x in seq_along(module_analysis_results)){
-        ctrs_results <- module_analysis_results[[x]]
-        univariate_dt <- univariate_results[[x]]
+results_plot <- function(module_analysis_results, univariate_results,
+                         simplify_go = TRUE, univariate_comp = TRUE, output_dir){
+    if(univariate_comp){
+        pdf(paste0(output_dir, "venn_diagram_GO_ORA_PPI_all_bg.pdf"))
+        for(x in seq_along(module_analysis_results)){
+            ctrs_results <- module_analysis_results[[x]]
+            univariate_dt <- univariate_results[[x]]
 
-        print(go_overlap_venn(GO_analysis_data = ctrs_results,
-                              univariate_results = univariate_dt,
-                              ctrs_name = names(module_analysis_results)[x],
-                              enrich_test = "ora"))
+            print(go_overlap_venn(GO_analysis_data = ctrs_results,
+                                  univariate_results = univariate_dt,
+                                  ctrs_name = names(module_analysis_results)[x],
+                                  enrich_test = "ora"))
+        }
+        dev.off()
+
+        pdf(paste0(output_dir, "venn_diagram_GO_GSEA_PPI_all_bg.pdf"))
+        for(x in seq_along(module_analysis_results)){
+            ctrs_results <- module_analysis_results[[x]]
+            univariate_dt <- univariate_results[[x]]
+
+            print(go_overlap_venn(GO_analysis_data = ctrs_results,
+                                  univariate_results = univariate_dt,
+                                  ctrs_name = names(module_analysis_results)[x],
+                                  enrich_test = "gsea"))
+        }
+        dev.off()
+
+        pdf(paste0(output_dir, "venn_diagram_Uniprot_univariant_PPI_all_bg.pdf"))
+        for(x in seq_along(module_analysis_results)){
+            ctrs_results <- module_analysis_results[[x]]
+            univariate_dt <- univariate_results[[x]]
+            print(uniprot_overlap_venn(ctrs_results, univariate_dt, names(module_analysis_results)[x]))
+        }
+        dev.off()
+
+        pdf(paste0(output_dir, "distribution_fc_all_bg.pdf"))
+        for(x in seq_along(module_analysis_results)){
+            ctrs_results <- module_analysis_results[[x]]
+
+            univariate_dt <- univariate_results[[x]]
+
+            print(fc_distribution(GO_analysis_data = ctrs_results,
+                                test_plot = c("GO_module_results", "Univariate"),
+                                univariate_results = univariate_dt, ctrs_name = names(module_analysis_results)[x]))
+        }
+        dev.off()
     }
-    dev.off()
-
-    pdf(paste0(output_dir, "venn_diagram_GO_GSEA_PPI_all_bg.pdf"))
-    for(x in seq_along(module_analysis_results)){
-        ctrs_results <- module_analysis_results[[x]]
-        univariate_dt <- univariate_results[[x]]
-
-        print(go_overlap_venn(GO_analysis_data = ctrs_results,
-                              univariate_results = univariate_dt,
-                              ctrs_name = names(module_analysis_results)[x],
-                              enrich_test = "gsea"))
+    if(simplify_go){
+        module_analysis_results <- lapply(module_analysis_results, simplify_module_tests)
     }
-    dev.off()
 
-    pdf(paste0(output_dir, "venn_diagram_Uniprot_univariant_PPI_all_bg.pdf"))
-    for(x in seq_along(module_analysis_results)){
-        ctrs_results <- module_analysis_results[[x]]
-        univariate_dt <- univariate_results[[x]]
-        print(uniprot_overlap_venn(ctrs_results, univariate_dt, names(module_analysis_results)[x]))
-    }
-    dev.off()
-
-    pdf(paste0(output_dir, "distribution_fc_all_bg.pdf"))
-    for(x in seq_along(module_analysis_results)){
-        ctrs_results <- module_analysis_results[[x]]
-
-        univariate_dt <- univariate_results[[x]]
-
-        print(fc_distribution(GO_analysis_data = ctrs_results,
-                            test_plot = c("GO_module_results", "Univariate"),
-                            univariate_results = univariate_dt, ctrs_name = names(module_analysis_results)[x]))
-    }
-    dev.off()
-
-    module_analysis_results <- lapply(module_analysis_results, simplify_module_tests)
     for (i in seq_along(module_analysis_results)){
         contrs_results <- module_analysis_results[[i]]
         univariate_sig <- univariate_results[[i]]
@@ -544,11 +561,6 @@ results_plot <- function(module_analysis_results, univariate_results, output_dir
 
     dt_workbook <- createWorkbook()
     for(x in seq_along(module_analysis_results)){
-        if(x == 1){
-            append <- FALSE
-        } else{
-            append <- TRUE
-        }
         dt <- module_analysis_results[[x]]$GO_module_results
         if(dim(dt)[1] == 0){next}
         addWorksheet(dt_workbook, sheetName = names(module_analysis_results)[x])
@@ -600,9 +612,9 @@ compare_ctrs_lollipop <- function(GO_analysis_data_list, adj.pvalue = 0.05,
     set_1 <- setdiff(ctrs_dt[[2]], ctrs_dt[[1]])
     set_2 <- setdiff(ctrs_dt[[1]], ctrs_dt[[2]])
     set_intersect <- intersect(ctrs_dt[[1]], ctrs_dt[[2]])
-
+    # Vector of GO terms ordered for plotting
     ordered_dt <- c(set_1, set_2, set_intersect)
-
+    # Factor of ordered GO terms
     plot_data$module_term_description <- factor(plot_data$module_term_description, levels = ordered_dt, ordered = TRUE)
 
     p_d <- ggplot(plot_data, aes(x = mean_fc, y = module_term_description)) +
@@ -669,3 +681,85 @@ compare_contrasts_plot <- function(GO_contrast_list, contrast_list, output_dir, 
         unlink(created_files)
     }
 }
+
+#'@export
+univariate_GO_test_results <- function(univariate_results_list, enrich_test,
+                                    ontology = "BP", organism_ora = "hsapiens",
+                                    organism_gsea = "org.Hs.eg.db", output_dir = "./",
+                                    simplify = FALSE, go_type = "in", output_name = "results"){
+    switch(enrich_test, "ora" = {
+        ontology_id <- toupper(ontology)
+        ontology_id <- paste0("GO:", ontology_id)
+        dt_workbook <- createWorkbook()
+        for(univariate_results_id in seq_along(univariate_results_list)){
+
+            univariate_results <- univariate_results_list[[univariate_results_id]]
+            univ_res_ordered <- univariate_results[order(univariate_results$adj.P.Val), , drop = FALSE]
+            enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$adj.P.Val <= 0.05]
+
+            ctrs_name <- names(univariate_results_list)[univariate_results_id]
+            addWorksheet(dt_workbook, sheetName = ctrs_name)
+            if(length(enrich_unis) == 0){
+                next
+            } else{
+                univariate_enrich <- gost(enrich_unis, custom_bg = rownames(univ_res_ordered),
+                                          organism = organism_ora, correction_method = "gSCS",
+                                          sources = ontology_id)
+                ora_results <- univariate_enrich$result
+            }
+            if(is.null(univariate_enrich)){next}
+            if(simplify){
+                simplified_go <- ProteoNet:::simplify_go_vector(go_vector = ora_results$term_id,
+                                               ontology = tolower(ontology),
+                                               go_type = go_type)
+                ora_results <- ora_results[ora_results$term_id %in% simplified_go,]
+            }
+
+            setColWidths(dt_workbook, sheet = ctrs_name, cols = 11, widths = "auto")
+            writeData(dt_workbook, sheet = ctrs_name, x = ora_results,
+                      startCol = 1, startRow = 1, colNames = TRUE, rowNames = FALSE)
+        }
+        saveWorkbook(dt_workbook,
+                     file = paste0(output_dir, "Univariate_ORA_", ontology, "_",
+                                   output_name, ".xlsx"),
+                     overwrite = TRUE)
+    }, "gsea" = {
+        dt_workbook <- createWorkbook()
+        for(univariate_results_id in seq_along(univariate_results_list)){
+            ctrs_name <- names(univariate_results_list)[univariate_results_id]
+            addWorksheet(dt_workbook, sheetName = ctrs_name)
+
+            univariate_results <- univariate_results_list[[univariate_results_id]]
+            univariate_results <- univariate_results[!is.na(univariate_results$logFC),]
+
+            gene_list <- univariate_results$logFC[order(univariate_results$logFC, decreasing = TRUE)]
+            names(gene_list) <- rownames(univariate_results)[order(univariate_results$logFC, decreasing = TRUE)]
+            gse_res <- gseGO(geneList=gene_list,
+                  ont = ontology,
+                  keyType = "UNIPROT",
+                  minGSSize = 3,
+                  maxGSSize = 800,
+                  pvalueCutoff = 0.05,
+                  verbose = TRUE,
+                  OrgDb = organism_gsea,
+                  pAdjustMethod = "BH", seed = TRUE)
+            gse_results <- gse_res@result
+            if(simplify){
+                simplified_go <- ProteoNet:::simplify_go_vector(go_vector = gse_results$ID,
+                                               ontology = tolower(ontology),
+                                               go_type = go_type)
+                gse_results <- gse_results[gse_results$ID %in% simplified_go,]
+            }
+
+            setColWidths(dt_workbook, sheet = ctrs_name, cols = 2, widths = "auto")
+            writeData(dt_workbook, sheet = ctrs_name, x = gse_results,
+                      startCol = 1, startRow = 1, colNames = TRUE, rowNames = FALSE)
+        }
+        saveWorkbook(dt_workbook,
+                     file = paste0(output_dir, "Univariate_GSEA_", ontology, "_",
+                                   output_name , ".xlsx"),
+                     overwrite = TRUE)
+    })
+}
+
+

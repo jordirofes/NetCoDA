@@ -423,7 +423,7 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
     return(significance_test_results)
 }
 
-.enrichGO_module_tests <- function(data_fc, data_names, annotation_results,
+.enrichGO_module_tests <- function(data_fc, data_names, annotation_results, test = "z.resampling",
                                   compare_mode, p.adjust.method, min_length = 2,
                                   nrep = 9999, rand.seed = 1234, percentage_overlap = 0.5){
     contrast_id <- names(data_fc)
@@ -451,11 +451,18 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
         found_data <- data_names %in% unis_p
         fc_cluster <- contrast[found_data]
 
-        test_results <- .significance_test_z(fc_cluster = fc_cluster,
+        switch(test, "z.resampling" = {
+            test_results <- .significance_test_z(fc_cluster = fc_cluster,
                                             ctrs_filt = contrast[data_names %in% unis_go],
                                             module_length = length(unis_p),
-                                            nrep = nrep, rand.seed = rand.seed,
-                                            min_cluster_num = min_length)
+                                            nrep = nrep, rand.seed = rand.seed, min_cluster_num = min_length)
+        }, "binomial"={
+            test_results <- .significance_test_z(fc_cluster = fc_cluster,
+                                            ctrs_filt = contrast[data_names %in% unis_go],
+                                            module_length = length(unis_p), test = "binomial",
+                                            nrep = nrep, rand.seed = rand.seed, min_cluster_num = min_length)
+        })
+
         data.frame(
             contrast = contrast_id,
             module = enriched_term[["Cluster"]],
@@ -484,7 +491,7 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
     cluster_results
 }
 
-.enrichGO_tests <- function(data_fc, data_names, annotation_results,
+.enrichGO_tests <- function(data_fc, data_names, annotation_results, test = "z.resampling",
                            p.adjust.method, min_length = 2, nrep = 9999,
                            rand.seed = 1234, percentage_overlap = 0.5){
     enrich_results <- annotation_results$enrich_results
@@ -503,12 +510,19 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
 
         found_dt <- data_names %in% unis_p
         fc_cluster <- contrast[found_dt]
-
-        test_results <- .significance_test_z(fc_cluster = fc_cluster,
+        switch(test, "z.resampling"= {
+            test_results <- .significance_test_z(fc_cluster = fc_cluster,
                                             ctrs_filt = contrast[data_names %in% unis_go],
                                             module_length = length(unis_p),
                                             nrep = nrep, rand.seed = rand.seed,
                                             min_cluster_num = min_length)
+        }, "binomial" = {
+            test_results <- .significance_test_z(fc_cluster = fc_cluster,
+                                            ctrs_filt = contrast[data_names %in% unis_go],
+                                            module_length = length(unis_p), test = "binomial",
+                                            nrep = nrep, rand.seed = rand.seed,
+                                            min_cluster_num = min_length)
+        })
         data.frame(
             contrast = contrast_id,
             module = NA,
@@ -571,13 +585,13 @@ module_full_tests <- function(data_fc, data_names, annotation_results,
         GO_module_results <- .enrichGO_module_tests(data_fc = data_fc[contrast], data_names = data_names,
                                   annotation_results = annotation_results, compare_mode = "allDetected",
                                   p.adjust.method = p.adjust.method, min_length = min_length,
-                                  nrep = nrep, rand.seed = rand.seed)
+                                  nrep = nrep, rand.seed = rand.seed, test = module_test)
 
         message("GO Network")
         GO_network_results <- .enrichGO_tests(data_fc = data_fc[contrast],
                                 data_names = data_names,
                                 annotation_results = annotation_results,
-                                p.adjust.method = p.adjust.method,
+                                p.adjust.method = p.adjust.method, test = module_test,
                                 min_length = min_length, nrep = nrep, rand.seed = rand.seed)
 
         list(module_results = module_results,
