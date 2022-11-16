@@ -457,9 +457,9 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
                                             module_length = length(unis_p),
                                             nrep = nrep, rand.seed = rand.seed, min_cluster_num = min_length)
         }, "binomial"={
-            test_results <- .significance_test_z(fc_cluster = fc_cluster,
+            test_results <- .significance_test_binomial(fc_cluster = fc_cluster,
                                             ctrs_filt = contrast[data_names %in% unis_go],
-                                            module_length = length(unis_p), test = "binomial",
+                                            module_length = length(unis_p),
                                             nrep = nrep, rand.seed = rand.seed, min_cluster_num = min_length)
         })
 
@@ -517,9 +517,9 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
                                             nrep = nrep, rand.seed = rand.seed,
                                             min_cluster_num = min_length)
         }, "binomial" = {
-            test_results <- .significance_test_z(fc_cluster = fc_cluster,
+            test_results <- .significance_test_binomial(fc_cluster = fc_cluster,
                                             ctrs_filt = contrast[data_names %in% unis_go],
-                                            module_length = length(unis_p), test = "binomial",
+                                            module_length = length(unis_p),
                                             nrep = nrep, rand.seed = rand.seed,
                                             min_cluster_num = min_length)
         })
