@@ -176,7 +176,10 @@ annotate_gProfiler <- function(cluster_communities, organism = "hsapiens", unive
     if(missing(universe)){
         universe <- unlist(cluster_communities)
     }
-
+    ont <- toupper(ont)
+    if(!grepl("GO:", x = ont) & ont %in% c("BP", "CC", "MF")){
+        ont <- paste0("GO:", ont)
+    }
     gprofiler_results <- gost(cluster_communities,
                             user_threshold = pvalueCutoff,
                             organism = organism,
