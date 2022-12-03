@@ -5,6 +5,7 @@
 #'@param univariate_results A data frame with rownames as the data identifiers (uniprots),
 #'a column with name log2FC with the log2 fold-changes and a column with name
 #'@param test_plot The fold-change distribution of which data will be plotted.
+#'@importFrom ggplot2 ggplot geom_boxplot theme_minimal ggtitle ylab xlab theme
 fc_distribution <- function(GO_analysis_data, univariate_results, ctrs_name,
                          test_plot = c("GO_module_results", "module_results", "GO_network_results", "Univariate")){
     summarized_res <- lapply(GO_analysis_data[1:3], function(test_dt){
@@ -14,7 +15,8 @@ fc_distribution <- function(GO_analysis_data, univariate_results, ctrs_name,
     sig_prots <- lapply(names(summarized_res), function(test_id){
         test_res <- summarized_res[[test_id]]
         unis <- unique(unlist(strsplit(test_res$data_names,split = ";")))
-        if(is.null(unis)){return(NULL)}
+        if(is.null(unis)){return(data.frame("prots" = character(0),
+                                            "type" = character(0)))}
         data.frame("prots" = unis, "type" = test_id)
     })
     sig_prots <- do.call(rbind, sig_prots)
@@ -34,7 +36,6 @@ fc_distribution <- function(GO_analysis_data, univariate_results, ctrs_name,
                                          "prot_fc" = univariate_results$logFC[univariate_results$adj.P.Val <= 0.05])
     }
     prot_dt <- rbind(sig_prots, univariate_plot_dt)
-
     prot_dt <- prot_dt[prot_dt$type %in% test_plot,]
 
     ggplot(prot_dt) + geom_boxplot(aes(x = type, y = abs(prot_fc), fill = type), position = "identity") +
@@ -48,6 +49,9 @@ fc_distribution <- function(GO_analysis_data, univariate_results, ctrs_name,
 #'@param univariate_results A data frame with rownames as the data identifiers (uniprots),
 #'a column with name log2FC with the log2 fold-changes and a column with name
 #'@param test_plot The fold-change distribution of which data will be plotted.
+#'@importFrom ggplot2 ggtitle theme
+#'@importFrom VennDiagram draw.pairwise.venn
+#'@importFrom ggpubr as_ggplot
 uniprot_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name){
     ppi_unis <- GO_analysis_data$data_summary$GO_Module_data$data_names
 
@@ -58,7 +62,7 @@ uniprot_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name
     if(length(ppi_unis) == 0 & length(univariate_uniprots) == 0){return(NULL)}
     rotation_degree <- ifelse(length(univariate_uniprots) < length(ppi_unis), 180, 0)
 
-    venn_plot <- VennDiagram::draw.pairwise.venn(area1 = length(univariate_uniprots), area2 =length(ppi_unis),
+    venn_plot <- draw.pairwise.venn(area1 = length(univariate_uniprots), area2 =length(ppi_unis),
                                     cross.area = length(intersect(ppi_unis, univariate_uniprots)),
                                     category = c("Univariate Uniprots", "PPI Uniprots"),
                                     fill = c("indianred1", "steelblue1"), ind = FALSE, lty = "blank", cat.pos = 12,
@@ -75,6 +79,11 @@ uniprot_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name
 #'@param univariate_results A data frame with rownames as the data identifiers (uniprots),
 #'a column with name log2FC with the log2 fold-changes and a column with name
 #'@param test_plot The fold-change distribution of which data will be plotted.
+#'@importFrom gprofiler2 gost
+#'@importFrom clusterProfiler gseGO
+#'@importFrom ggplot2 ggtitle theme
+#'@importFrom VennDiagram draw.pairwise.venn
+#'@importFrom ggpubr as_ggplot
 go_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name, enrich_test,
                             ontology = "BP", organism_ora = "hsapiens", organism_gsea = "org.Hs.eg.db"){
     switch(enrich_test, "ora" = {
@@ -113,7 +122,7 @@ go_overlap_venn <- function(GO_analysis_data, univariate_results, ctrs_name, enr
     rotation_degree <- ifelse(length(set1) < length(set2), 180, 0)
 
 
-    venn_plot <- VennDiagram::draw.pairwise.venn(length(set1), length(set2), length(intersect(set1, set2)),
+    venn_plot <- draw.pairwise.venn(length(set1), length(set2), length(intersect(set1, set2)),
                                                  category = c("Univariate GOs", "PPI GOs"),
                                                  fill = c("indianred1", "steelblue1"),
                                                  ind = FALSE, lty = "blank", cat.pos = 12,

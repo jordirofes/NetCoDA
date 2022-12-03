@@ -1,6 +1,7 @@
-
 #'@export
-compare_ctrs_lollipop <- function(GO_analysis_data_list, dt_colors = c("steelblue1", "indianred1")){
+#'@importFrom ggplot2 ggplot geom_point geom_segment geom_vline geom_text theme_minimal theme xlab ylab scale_color_manual
+#'@importFrom VennDiagram draw.pairwise.venn
+.compare_ctrs_lollipop <- function(GO_analysis_data_list, dt_colors = c("steelblue1", "indianred1")){
 
     plot_data <-  lapply(GO_analysis_data_list, function(x){
         x[["data_summary"]]$GO_Module_data
@@ -57,7 +58,7 @@ compare_ctrs_lollipop <- function(GO_analysis_data_list, dt_colors = c("steelblu
     venn_dt <- lapply(unique(plot_data$contrast), function(x){plot_data$module_term_description[plot_data$contrast == x]})
     names(venn_dt) <- unique(plot_data$contrast)
     rotation_degree <- ifelse(length(set_1) < length(set_2), 180, 0)
-    venn_plot <- VennDiagram::draw.pairwise.venn(area1 = length(ctrs_dt[[2]]), area2 = length(ctrs_dt[[1]]),
+    venn_plot <- draw.pairwise.venn(area1 = length(ctrs_dt[[2]]), area2 = length(ctrs_dt[[1]]),
                                                  cross.area = length(set_intersect), fill = dt_colors, lty = "blank",
                                                  cex = 0, label.col = c(dt_colors[1], "thistle", dt_colors[2]),
                                                  rotation.degree = rotation_degree, ind = FALSE)
@@ -65,6 +66,7 @@ compare_ctrs_lollipop <- function(GO_analysis_data_list, dt_colors = c("steelblu
 }
 
 #'@export
+#'@importFrom qpdf pdf_combine
 compare_contrasts_plot <- function(GO_contrast_list, contrast_list, output_dir, output_name = "compared_contrasts_lollipop.pdf",
                                    simplify_go = TRUE, combine_pdf = FALSE, ...){
     if(!all(sapply(contrast_list, length) == 2)){stop("All elements from the contrast list must be of length 2")}
@@ -90,13 +92,13 @@ compare_contrasts_plot <- function(GO_contrast_list, contrast_list, output_dir, 
         }
         pdf(paste0(output_dir, paste0(names(GO_contrast_dt), collapse = "_"), "_", output_name),
             width = plot_size, height = plot_size)
-        print(compare_ctrs_lollipop(GO_contrast_dt, ...))
+        print(.compare_ctrs_lollipop(GO_contrast_dt, ...))
         dev.off()
     }
     if(combine_pdf){
         created_files <- list.files(output_dir, pattern = output_name, full.names = TRUE)
-        qpdf::pdf_combine(created_files,
-                          output = paste0(output_dir, output_name))
+        pdf_combine(created_files,
+                      output = paste0(output_dir, output_name))
         unlink(created_files)
     }
 }

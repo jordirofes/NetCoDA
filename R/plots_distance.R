@@ -12,7 +12,7 @@
     return(fc_diff)
 }
 
-calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type = "Experimental", rep_id){
+.calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type = "Experimental", rep_id){
     std_dist <- lapply(1:max_dist, function(distance){
         dt_dist <- as.numeric(as.vector(dt[distMatrix == distance]))
         #dt_dist <- unique(dt_dist[!is.na(dt_dist)])
@@ -45,7 +45,7 @@ calc_observed_fc_dist <- function(dt, distMatrix, max_dist, full_dt, class, type
     return(std_dist)
 }
 
-calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries){
+.calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries){
 
     rep_idx <- replicate(n = ntries, expr = {
                 sample(x = 1:nrow(distMatrix),
@@ -56,7 +56,7 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
     fc_dt <- lapply(seq_len(ncol(rep_idx)), function(rep_id){
         message(rep_id)
         rand_seq <- rep_idx[,rep_id]
-        calc_observed_fc_dist(dt = dt, distMatrix = distMatrix[rand_seq, rand_seq],
+        .calc_observed_fc_dist(dt = dt, distMatrix = distMatrix[rand_seq, rand_seq],
                               max_dist = max_dist, full_dt = full_dt,
                               class = class, type = "Random", rep_id = rep_id)
     })
@@ -84,13 +84,13 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
                 dt <- .fc_diff_mat_calc(fc_vec = ctrs_dt)
 
                 ### Calculates the observed fold change distribution or statistics
-                std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
+                std_dist <- .calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
                                                   max_dist = max_dist, full_dt = full_dt,
                                                   class = ctrs_name, type = "Experimental",
                                                   rep_id = ctrs_name)
                 ### For each repetition searches the fold changes for each distance
                 if(random){
-                    fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
+                    fc_dt <- .calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
                                                  class = ctrs_name, full_dt = full_dt,
                                                  ntries = ntries, max_dist = max_dist)
                     std_dist <- rbind(fc_dt, std_dist)
@@ -101,13 +101,13 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
         },
         "correlation" = {
             dt <- cor(t(data_fc))
-            std_dist <- calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
+            std_dist <- .calc_observed_fc_dist(dt = dt, distMatrix = observedMatrix,
                                               max_dist = max_dist, full_dt = full_dt,
                                               class = "correlation", type = "Experimental",
                                               rep_id = "correlation")
             ### For each repetition searches the fold changes for each distance
             if(random){
-                fc_dt <- calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
+                fc_dt <- .calc_random_fc_dist(dt = dt, distMatrix = distMatrix,
                                              class = "correlation", full_dt = full_dt,
                                              ntries = ntries, max_dist = max_dist)
                 std_dist <- rbind(fc_dt, std_dist)
@@ -116,7 +116,7 @@ calc_random_fc_dist <- function(dt, distMatrix, class, full_dt, max_dist, ntries
         }
     )
 }
-
+#'@importFrom ggplot2 ggplot xlab ylab geom_violin geom_boxplot theme_minimal geom_errorbar geom_point geom_line facet_grid scale_color_manual
 .fc_distance_plot <- function(mean_fc_dt, color = "Class", group = "Id", max_dist = 20, random,
                              distribution = FALSE, violin = TRUE, palette = FALSE){
     plot_data <- subset(mean_fc_dt, as.numeric(Distance) <= max_dist)

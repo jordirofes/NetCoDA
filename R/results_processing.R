@@ -5,6 +5,8 @@
 #'@param GO_analysis_data The GO module results object.
 #'@param ontology The ontology used in the analysis: bp, cc or mf.
 #'@param go_type The type of GO to keep: `specific` or `general`.
+#'@importFrom igraph graph_from_graphnel
+#'@importFrom AnnotationDbi makeGOGraph
 simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "specific"){
     switch(go_type,
            "specific" = {go_type <- "in"},
@@ -15,7 +17,7 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
 
     go_module_data <- lapply(unique(go_module_data$module), function(module){
         module_data <- go_module_data[go_module_data$module == module,]
-        specific_go <- simplify_go_vector(go_vector = module_data$term_id, ontology = ontology,
+        specific_go <- .simplify_go_vector(go_vector = module_data$term_id, ontology = ontology,
                            go_type = go_type, go_network = go_network)
         module_data[module_data$term_id %in% specific_go]
     })
@@ -24,7 +26,9 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
     GO_analysis_data
 }
 
-simplify_go_vector <- function(go_vector, ontology, go_type, go_network){
+#'@importFrom igraph V graph_from_graphnel subgraph degree
+#'@importFrom AnnotationDbi makeGOGraph
+.simplify_go_vector <- function(go_vector, ontology, go_type, go_network){
     if(missing(go_network)){
         go_network <- makeGOGraph(ontology)
         go_network <- graph_from_graphnel(go_network)
@@ -32,7 +36,7 @@ simplify_go_vector <- function(go_vector, ontology, go_type, go_network){
     go_vector <- go_vector[go_vector %in% names(V(go_network))]
     filtered_graph <- subgraph(go_network, vids = go_vector)
     degree_dist <- degree(filtered_graph, mode = go_type)
-    names(degree_dist)[degree_dist == 0]
+    names(degree_dist)[degree_dist == min(degree_dist)]
 }
 
 #'@export
