@@ -9,12 +9,23 @@ library(clusterProfiler)
 library(ggplot2)
 library(openxlsx)
 library(reticulate)
+library(SummarizedExperiment)
 prot_data <- read.csv(paste0(path.package("ProteoNet"), "/extdata/prot_data_example.csv"), header = TRUE, row.names = 1)
 # test_check("ProteoNet")
 
 ppi_db <- read.csv(paste0(path.package("ProteoNet"), "/extdata/ppi_db_example.csv"), header = TRUE, row.names = 1)
+test_pheno <- read.csv(paste0(path.package("ProteoNet"), "/extdata/phenodata_example.csv"),
+                       header = TRUE, row.names = 1)
 
-filtered_nw <- graph_from_edgelist(as.matrix(ppi_db), directed = FALSE)
+test_proteoNetExp <- createProteoNetExp(assayData = prot_data, phenoData = test_pheno)
+test_proteoNetExp <- setPPIdb(test_proteoNetExp, PPIgraph = ppi_db,
+                              databaseInfo = "TestDB", keepUnmatched = TRUE)
+test_proteoNetExp <- setClustering(test_proteoNetExp,
+                                   clusterFun = "Leiden", resolution_parameter = 0.05)
+test_proteoNetExp <- enrichPPIclusters(test_proteoNetExp, enrichFun = "gProfiler2",
+                                       organismDB = "hsapiens")
+test_proteoNetExp <- modulePPIanalysis(test_proteoNetExp, groupVariable = "Groups", test = "binomial",
+                                       contrasts = c("TestB - TestA", "TestC - TestA"))
 
 set.seed(123)
 leiden_clu <- igraph::cluster_leiden(filtered_nw, resolution_parameter = 0.05)
@@ -39,15 +50,6 @@ names(leiden_clu) <- clu_names
 annotated_clusters <- annotate_gProfiler(cluster_communities = leiden_clu,
                                          universe = unlist(leiden_clu),
                                          organism = "hsapiens", ont = "bp")
-test_pheno <- read.csv(paste0(path.package("ProteoNet"), "/extdata/phenodata_example.csv"),
-                       header = TRUE, row.names = 1)
-
-mod_mat <- model.matrix(~ Groups + 0, test_pheno)
-colnames(mod_mat) <- c("TestA", "TestB", "TestC")
-fc_data <- fold_change_calc(data = prot_data,
-                            model_matrix = mod_mat,
-                            contrs = c("TestB - TestA", "TestC - TestA", "(TestB + TestA) - TestC"), geometric_mean = FALSE,
-                            log2_dt = TRUE)
 
 module_results <- module_full_tests(data_fc = fc_data, data_names = rownames(fc_data),
                                     annotation_results = annotated_clusters,

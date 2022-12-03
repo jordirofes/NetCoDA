@@ -106,7 +106,6 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
 .calculate_tests <- function(test_data, full_ids_2_fc, test,
                             pAdjustMethod = "fdr", minProteins = 3,
                             nrep = 19999, rand.seed = 123){
-    browser()
     results_colnames <- c("meanFC", "statistic", "p.value", "regulated")
     test_results <- apply(test_data, 1, .calculate_test,
                           full_ids_2_fc = full_ids_2_fc, test_fun = test,

@@ -40,6 +40,9 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
 }
 
 #'@export
+contrast_results_summary <- function(contrast_tests){
+    contrast_tests$goModuleResults
+}
 summarize_go_module_analysis <- function(GO_analysis_data,
                                         sig_test_threshold = 2/3,
                                         sig_test = c("GO_module", "module", "GO_network"),
