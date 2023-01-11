@@ -21,7 +21,7 @@ setGeneric("setClustering", function(object, clusterFun, ...){
 setMethod("setClustering", signature = c("ProteoNetExp", "function"),
           function(object, clusterFun, ...){
     cluster_dt <- do.call(clusterFun,
-                          args = list(graph = object@PPIdb@PPIgraph, ... = ...))
+                          args = list(graph = object@PPIdb@PPIgraph, ...))
     if (is(cluster_dt, "communities")){
         clu_communities <- as(communities(cluster_dt), "list")
         names(clu_communities) <- paste0("CL", seq_along(clu_communities))
@@ -50,17 +50,19 @@ setMethod("setClustering", signature = c("ProteoNetExp", "character"),
                   "InfomapsWeb" = infomaps_website_clustering,
                   "InfomapsIgraph" = cluster_infomap,
                   stop("Unrecognized clusterFun name"))
+    clusterFun(object) <- clusterFun
     setClustering(object, fun, ...)
 })
 
 setMethod("setClustering", signature = c("ProteoNetExp", "list"),
-          function(object, clusterFun, ...){
+          function(object, clusterFun, funName = "Custom Clustering", ...){
     if (all(unlist(clusterFun) %in% names(V(object@PPIdb@PPIgraph)))){
         if(is.null(names(clusterFun))){
             names(clusterFun) <- paste0("CL", seq_along(clusterFun))
         }
         object@PPIdb@PPIcommunities <- clusterFun
     } else stop("Some clustering IDs do not match graph IDs")
+    clusterFun(object) <- funName
     message(length(object@PPIdb@PPIcommunities), " communities found")
 
     validObject(object)
@@ -93,7 +95,6 @@ setMethod("setClustering", signature = c("ProteoNetExp", "list"),
     names(cluster_info_web) <- seq_along(cluster_info_web)
     cluster_info_web
 }
-
 
 #'@export
 #'@title Infomaps Website Clustering

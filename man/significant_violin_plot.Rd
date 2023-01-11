@@ -5,7 +5,7 @@
 \title{GO module results violin plot
 Creates a violin plot with the significant GO terms.}
 \usage{
-significant_violin_plot(GO_analysis_data, univariate_sig)
+significant_violin_plot(ctrsResults, univariateResults, p.val.threshold = 0.05)
 }
 \arguments{
 \item{GO_analysis_data}{The GO module results object.}

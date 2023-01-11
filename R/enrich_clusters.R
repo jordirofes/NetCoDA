@@ -26,9 +26,8 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     #                          "clusterProfiler" = FALSE,
     #                          "gProfiler2" = TRUE)
     ont <- match.arg(ont)
-
     if(enrichFun == "clusterProfiler"){
-        if(!is(organismDB, "OrgDB")){
+        if(!is(organismDB, "OrgDb")){
             if(!require(organismDB) | !grepl(pattern = ".db$", organismDB)){
                 stop("Given organism database is not installed or incorrect")
             }
@@ -63,20 +62,19 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
 #'@importFrom clusterProfiler enrichGO
 .annotate_clusterProfiler <- function(cluster_communities, organismDB = "org.Hs.eg.db",
                                     universe, qvalueCutoff = 0.05,
-                                    pvalueCutoff = 0.05, ont = "BP",
+                                    pValueCutoff = 0.05, ont = "BP",
                                     pAdjustMethod = "fdr",
                                     keyType = "UNIPROT", ...){
     if(missing(universe)){
-        universe <- unlist(cluster_communities)
+        universe <- unlist(cluster_communities, use.names = FALSE)
     }
-
     enriched_terms <- lapply(seq_along(cluster_communities), function(cluster_unis_id){
         message(cluster_unis_id)
         cluster_unis <- cluster_communities[[cluster_unis_id]]
         do.call("enrichGO", list(gene = cluster_unis, universe = universe,
                                 OrgDb = organismDB, ont = ont,
                                 pAdjustMethod = pAdjustMethod, readable = TRUE,
-                                pvalueCutoff = pvalueCutoff, keyType = keyType,
+                                pvalueCutoff = pValueCutoff, keyType = keyType,
                                 qvalueCutoff = qvalueCutoff, ... = ...))
     })
 
@@ -89,7 +87,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     enriched_terms <- enriched_terms[!no_found]
     enriched_terms <- .merge_annotations_full(enriched_terms, ont = ont)
 
-    message(nrow(merged_results$results), "enriched terms found.")
+    message(nrow(enriched_terms$enrichResults), "enriched terms found.")
 
     new("enrichData", enrichResults = enriched_terms$enrichResults,
         geneSets = enriched_terms$geneSets, enrichInfo = "clusterProfiler")
@@ -105,7 +103,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     } else{
         merged_annotations$termSource <- ont
     }
-    names(merged_annotations)[colnames(merged_annotations) == "query"] <- "clusterID"
+    names(merged_annotations)[colnames(merged_annotations) == "query"] <- "moduleID"
     names(merged_annotations)[colnames(merged_annotations) == "ID"] <- "termID"
     names(merged_annotations)[colnames(merged_annotations) == "Description"] <- "termDescription"
 
@@ -131,6 +129,9 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
             gene_sets_union <- append(gene_sets_union, ann@geneSets[found])
         }
     }
+
+    gene_sets_union <- gene_sets_union[names(gene_sets_union) %in% merged_annotations$termID]
+
     list(enrichResults = merged_annotations, geneSets = gene_sets_union)
 }
 
@@ -141,64 +142,64 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
                                 universe, pValueCutoff = 0.05, ont = "GO:BP",
                                 pAdjustMethod = "g_SCS", ...){
     if(missing(universe)){
-        universe <- unlist(cluster_communities)
+        cluster_communities_2_ensg <- lapply(cluster_communities,
+                                            FUN = gconvert,
+                                            organism = organismDB)
+        universe_2_ensg <- do.call(rbind, cluster_communities_2_ensg)
+    } else{
+        cluster_communities_2_ensg <- lapply(cluster_communities,
+                                            FUN = gconvert,
+                                            organism = organismDB)
+        universe_2_ensg <- gconvert(universe, organism = organismDB)
     }
+
     ont <- toupper(ont)
     ont_go <- ont %in% c("BP", "CC", "MF")
     if(any(ont_go) & !any(grepl("GO:", x = ont))){
         ont[ont_go] <- paste0("GO:", ont[ont_go])
     }
-    gprofiler_results <- do.call("gost",list(cluster_communities,
-                            user_threshold = pValueCutoff,
-                            organism = organismDB,
-                            correction_method = pAdjustMethod,
-                            custom_bg = universe, sources = ont, ... = ...))
-
+    gprofiler_results <- do.call("gost",list(
+        query = lapply(cluster_communities_2_ensg, function(clu){clu$target}),
+        user_threshold = pValueCutoff, organism = organismDB,
+        correction_method = pAdjustMethod, custom_bg = universe_2_ensg$target,
+        sources = ont, evcodes = TRUE, ...))
     unique_go <- unique(gprofiler_results$result$term_id)
-    # We search which protein identifiers are associated to each enriched GO in the universe
+
     go_2_ensg <- gconvert(unique_go, organism = "hsapiens", target = "ENSG")
     go_2_ensg <- go_2_ensg[,c("input", "target")]
 
-    ambig_ensg <- lapply(gprofiler_results$meta$genes_metadata$ambiguous, function(q){
-        q$gene_id
+    geneSets <- lapply(unique(go_2_ensg$input), function(go_id){
+        ensg_from_go <- go_2_ensg$target[go_2_ensg$input == go_id]
+        unique(universe_2_ensg$input[universe_2_ensg$target %in% ensg_from_go])
     })
-
-    ensg_list <- lapply(gprofiler_results$meta$genes_metadata$query, function(q){
-        q$mapping
-    })
-    ensg_list <- unlist(ensg_list)
-    names(ensg_list) <- sapply(strsplit(names(ensg_list), split = "\\."), function(x){
-        x[2:length(x)]
-    })
-
-    ensg_full_vector <- c(ensg_list, unlist(ambig_ensg))
-
-    go_2_ensg <- go_2_ensg[go_2_ensg$target %in% ensg_full_vector,]
-
-    geneSets <- lapply(unique_go, function(go_id){
-        ensg_go <- go_2_ensg$target[go_2_ensg$input == go_id]
-        names(ensg_full_vector)[ensg_full_vector %in% ensg_go]
-    })
-    names(geneSets) <- unique_go
+    names(geneSets) <- unique(go_2_ensg$input)
 
     gprofiler_results <- gprofiler_results$result
 
     # Renaming columns for standardization purposes
     names(gprofiler_results)[colnames(gprofiler_results) == "source"] <- "termSource"
-    names(gprofiler_results)[colnames(gprofiler_results) == "query"] <- "clusterID"
+    names(gprofiler_results)[colnames(gprofiler_results) == "query"] <- "moduleID"
     names(gprofiler_results)[colnames(gprofiler_results) == "term_id"] <- "termID"
     names(gprofiler_results)[colnames(gprofiler_results) == "term_name"] <- "termDescription"
     # Finds the proteinIDs associated to an enriched GO and a module by
     # filtering those that are missing from the corresponding module
-
     gprofiler_results$proteinIDs <- vapply(seq_len(nrow(gprofiler_results)), function(go_module_id){
-        unis_go <- geneSets[[gprofiler_results$termID[go_module_id]]]
-        unis_go <- unis_go[unis_go %in% cluster_communities[[gprofiler_results$clusterID[go_module_id]]]]
-        paste(unis_go, collapse = "/")
+
+        gprof_dt <- gprofiler_results[go_module_id,]
+        intersect_ensg_ids <- strsplit(gprof_dt$intersection, split = ",")[[1]]
+
+        uni_go_dt <- cluster_communities_2_ensg[[gprof_dt$moduleID]]
+
+        unis_go <- uni_go_dt$input[uni_go_dt$target %in% intersect_ensg_ids]
+        paste(unique(unis_go), collapse = "/")
     }, FUN.VALUE = character(1))
+
+    gprofiler_results$evcodes <- NULL
+    gprofiler_results$intersection <- NULL
 
     message(nrow(gprofiler_results), " enriched terms found.")
 
-    new("enrichData", enrichResults = gprofiler_results,
-         geneSets = geneSets, universe = universe, enrichInfo = paste0("gProfiler2"))
+    new("enrichData", enrichResults = gprofiler_results, geneSets = geneSets,
+        universe = unlist(cluster_communities), enrichSources = ont,
+        enrichInfo = "gProfiler2")
 }

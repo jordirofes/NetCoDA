@@ -9,10 +9,12 @@ modulePPIanalysis(
   groupVariable,
   contrasts,
   test = c("z.bootstrap", "binomial"),
+  pValueThreshold = 0.05,
   pAdjustMethod = "fdr",
   nrep = 19999,
   minProteins = 3,
-  randSeed = 123,
+  rand.seed = 123,
+  fcCalcFun = c("linear_model", "manual"),
   isDataLog2 = TRUE,
   useGeometricMean = TRUE,
   useAllProteins = TRUE

@@ -4,7 +4,7 @@
 \alias{significant_module_violin_plot}
 \title{GO module results violin plots for each module plot}
 \usage{
-significant_module_violin_plot(GO_analysis_data)
+significant_module_violin_plot(ctrsResults)
 }
 \arguments{
 \item{GO_analysis_data}{The GO module results object.}

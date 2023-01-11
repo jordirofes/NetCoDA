@@ -1,4 +1,4 @@
-#### Significance testing ####
+              #### Significance testing ####
 #### Fold-change distribution in modules ####
 #'@export
 #'@title GO module analysis tests
@@ -13,8 +13,10 @@
 #'@param rand.seed Random seed to ensure reproducible results
 #'@importFrom SummarizedExperiment colData assay
 modulePPIanalysis <- function(object, groupVariable, contrasts,
-                              test = c("z.bootstrap", "binomial"), pAdjustMethod = "fdr",
+                              test = c("z.bootstrap", "binomial"),
+                              pValueThreshold =0.05, pAdjustMethod = "fdr",
                               nrep = 19999, minProteins = 3, rand.seed = 123,
+                              fcCalcFun = c("linear model", "manual", "mean", "none"),
                               isDataLog2 = TRUE, useGeometricMean = TRUE,
                               useAllProteins = TRUE){
     test <- match.arg(test)
@@ -44,11 +46,23 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
     if(!useAllProteins){
         keep <- rowData(object@experimentalData)$keep
         experimental_data <- experimental_data[keep,]
-
     }
     cluster_communities <- object@PPIdb@PPIcommunities
     enrich_results <- object@enrichData@enrichResults
     gene_sets <- object@enrichData@geneSets
+
+    fcCalcFun <- match.arg(fcCalcFun)
+    if(fcCalcFun == "none"){
+        fc_fun_params <- list()
+    } else{
+        fc_fun_params<- list(geometric_mean = useGeometricMean,
+                             log2_dt = isDataLog2, model_matrix = model_matrix)
+    }
+    fcCalcFun <- switch(fcCalcFun,
+                        "linear model" = .fold_change_calc_lm,
+                        "manual" = fold_change_calc,
+                        "mean" = .mean_fun,
+                        "none" = .none_fun)
 
     new_contrasts <- lapply(contrasts, .contrast_full_tests,
             experimental_data = experimental_data,
@@ -56,30 +70,31 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
             enrich_results = enrich_results, test = test,
             pAdjustMethod = pAdjustMethod, nrep = nrep,
             minProteins = minProteins, rand.seed = rand.seed,
-            useGeometricMean = useGeometricMean, isDataLog2 = isDataLog2,
-            model_matrix = model_matrix)
+            fcCalcFun = fcCalcFun, fc_fun_params = fc_fun_params,
+            pValueThreshold = pValueThreshold)
     object@contrastList <- c(object@contrastList, new_contrasts)
     validObject(object)
     object
 }
 
 .contrast_full_tests <- function(contrast, experimental_data, cluster_communities,
-                            enrich_results, gene_sets, pAdjustMethod = "fdr",
-                            minProteins = 3, nrep = 19999, rand.seed = 123,
-                            test, isDataLog2, useGeometricMean, model_matrix){
-    contrast_fc <- fold_change_calc(
-        experimental_data, model_matrix = model_matrix,
-        contrs = contrast, log2_dt = isDataLog2,
-        geometric_mean = useGeometricMean)
+                            enrich_results, gene_sets, pValueThreshold, pAdjustMethod = "fdr",
+                            minProteins = 3, nrep = 19999, rand.seed = 123, fcCalcFun,
+                            test, fc_fun_params){
+    # Calculating fold-changes
+    contrast_fc <- do.call(fcCalcFun, c(list(data = experimental_data,
+                                             contrs = contrast), fc_fun_params))
     contrast_fc_vec <- contrast_fc[[1]]
     names(contrast_fc_vec) <- rownames(contrast_fc)
+
+    # Constructing the data matrices (module, term, module-term) that will be used for statistical testing
     unique_go_dt <- enrich_results[c("termSource", "termID", "termDescription")][!duplicated(enrich_results$termID),]
     unique_go_dt <- cbind(contrastName = contrast, testID = "FullTerm",
                           unique_go_dt, proteinIDs = vapply(
                               gene_sets[unique_go_dt$termID],
                               paste, collapse = "/",
                               FUN.VALUE = character(1)))
-    module_go_dt <- enrich_results[c("termSource", "termID",
+    module_go_dt <- enrich_results[c("moduleID", "termSource", "termID",
                                      "termDescription", "proteinIDs")]
     module_go_dt <- cbind(contrastName = contrast, testID = "ModuleTerm", module_go_dt)
 
@@ -90,14 +105,20 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
             moduleID = names(cluster_communities),
             proteinIDs = vapply(cluster_communities, paste, collapse = "/",
                 FUN.VALUE = character(1))),
-        goResults = unique_go_dt,
-        goModuleResults = module_go_dt
+        termResults = unique_go_dt,
+        termModuleResults = module_go_dt
     )
+
+    # Applying the statistical test to the matrices
     test_results <- lapply(test_data, .calculate_tests, full_ids_2_fc = contrast_fc_vec,
            test = test, pAdjustMethod = pAdjustMethod,
            minProteins = minProteins, nrep = nrep, rand.seed = rand.seed)
+    message("Processed contrast: ", contrast)
+    contrast_summary <- .contrast_results_summary(test_results,
+                                            pValueThreshold = pValueThreshold)
     new("contrastResults", contrastName = contrast,
         foldChanges = contrast_fc_vec, contrastTests = test_results,
+        contrastSummary = contrast_summary,
         contrastParams = c(pAdjustMetod = pAdjustMethod, test = test,
                            minProteins = minProteins, nrep = nrep,
                            rand.seed = rand.seed))
@@ -111,7 +132,7 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
                           full_ids_2_fc = full_ids_2_fc, test_fun = test,
                           nrep = nrep, rand.seed = rand.seed,
                           minProteins = minProteins)
-    test_results <- as.data.frame(do.call(rbind, test_results))
+    test_results <- do.call(rbind, test_results)
     colnames(test_results) <- results_colnames
     test_results$adj.p.value <- p.adjust(test_results$p.value, method = pAdjustMethod)
     cbind(test_data[!colnames(test_data) %in% "proteinIDs"],
@@ -129,7 +150,7 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
                                         test_length = length(test_fc),
                                         nrep = nrep, rand.seed = rand.seed,
                                         minProteins = minProteins))
-    list(mean(as.numeric(test_fc), na.rm = TRUE),
+    data.frame(mean(as.numeric(test_fc), na.rm = TRUE),
         unname(test_results[["statistic"]]),
         test_results[["p.value"]],
         test_results[["regulated"]])
@@ -170,10 +191,8 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
          regulated = ifelse(which.min(p_vals) == 1, "Down", "Up"))
 }
 
-.significance_test_binomial <- function(test_fc = test_fc,
-                            full_fc = full_fc, test_length = test_length,
-                            minProteins = minProteins, nrep = nrep,
-                            rand.seed = rand.seed){
+.significance_test_binomial <- function(test_fc, full_fc, test_length,
+                                        minProteins, nrep, rand.seed){
     test_fc <- test_fc[!is.na(test_fc)]
     full_fc <- full_fc[!is.na(full_fc)]
     test_fc <- unique(test_fc)
@@ -181,10 +200,12 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
     if(length(test_fc) < minProteins){
         return(list(statistic = NA, p.value = NA, regulated = NA))
     }
+    p <- full_fc >= 0
+    p <- sum(p)/length(p)
 
     pos_fc <- ifelse(test_fc >= 0, TRUE, FALSE)
     binomial_direction <- ifelse(sum(pos_fc) >= sum(!pos_fc), "Up", "Down")
-    binom_results <- binom.test(x = sum(pos_fc), alternative = "two.sided", n = test_length, p = 0.5)
+    binom_results <- binom.test(x = sum(pos_fc), alternative = "two.sided", n = test_length, p = p)
     return(list(statistic = binom_results$statistic,
                 p.value = binom_results$p.value,
                 regulated = binomial_direction))
@@ -195,7 +216,8 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
 }
 
 #'@importFrom limma makeContrasts
-fold_change_calc <- function(data, model_matrix, contrs, geometric_mean = FALSE, log2_dt = FALSE){
+fold_change_calc <- function(data, model_matrix, contrs, geometric_mean = TRUE,
+                            log2_dt = TRUE){
     if(log2_dt & !geometric_mean){
         data <- 2^data
     } else if(!log2_dt & geometric_mean){
@@ -218,10 +240,40 @@ fold_change_calc <- function(data, model_matrix, contrs, geometric_mean = FALSE,
                 log2(mean(as.numeric(protein[sample_pos]), na.rm = TRUE)/mean(as.numeric(protein[sample_neg]), na.rm = TRUE))
             })
         }
-
         return(fold_change)
     })
     fold_changes <- as.data.frame(fold_changes)
     # fold_changes$proteins <- rownames(data)
     fold_changes
+}
+
+#'@importFrom limma makeContrasts lmFit contrasts.fit
+.fold_change_calc_lm <- function(data, model_matrix, contrs, log2_dt = TRUE,
+                                geometric_mean = TRUE){
+    if(log2_dt & !geometric_mean){
+        data <- 2^data
+    } else if(!log2_dt & geometric_mean){
+        data <- log2(data)
+    }
+    contrast_matrix <- makeContrasts(levels = model_matrix, contrasts = contrs)
+    data_fit <- lmFit(data, design = model_matrix)
+    data_fit <- contrasts.fit(data_fit, contrasts = contrast_matrix)
+    as.data.frame(data_fit$coefficients)
+}
+
+.none_fun <- function(data, contrs){
+    if(!any(colnames(data) == contrs)){stop("Contrast must match data column names")}
+    data[contrast]
+}
+
+.mean_fun <- function(data, model_matrix, contrs, log2_dt, geometric_mean){
+    if(log2_dt & !geometric_mean){
+        data <- 2^data
+    } else if(!log2_dt & geometric_mean){
+        data <- log2(data)
+    }
+    if(!any(colnames(model_matrix) == contrs)){stop("Contrasts must match a group variable name")}
+    sample_ids <- model_matrix[,colnames(model_matrix) == contrs] == 1
+
+    apply(data[sample_ids], 1, mean)
 }

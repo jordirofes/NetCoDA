@@ -5,9 +5,9 @@
 \title{Mean absolute fold-change difference against distance plot}
 \usage{
 calc_fc_distance_plot(
-  data_fc,
-  data_names,
-  prot_graph,
+  object,
+  groupVariable,
+  contrasts,
   max_dist = 7,
   random = TRUE,
   ntries = 50,
@@ -15,16 +15,12 @@ calc_fc_distance_plot(
   violin = FALSE,
   return_dt = FALSE,
   palette = FALSE,
-  distance_score = "fold change"
+  distance_score = c("fold change", "correlation"),
+  fc_calc_fun = c("linear model", "manual"),
+  ...
 )
 }
 \arguments{
-\item{data_fc}{Data frame with fold-changes for each contrast and with uniprot identifiers.}
-
-\item{data_names}{Integer}
-
-\item{prot_graph}{An Igraph graph with the protein-protein interactions, with vertex as the uniprot identifiers.}
-
 \item{max_dist}{The maximum distance to be plotted.}
 
 \item{random}{A boolean that indicates to plot the expected random absolute
@@ -41,6 +37,18 @@ differences have to be plot}
 \item{return_dt}{A boolean that indicates if the plot data will be return.}
 
 \item{palette}{A boolean that indicates if a RColorBrewer palette will be used.}
+
+\item{distance_score}{The score to be used in the distance calculations, one of fold change or correlation}
+
+\item{fc_calc_fun}{The fold-change calculation function}
+
+\item{...}{Other parameters available in fold_change_calc}
+
+\item{data_fc}{Data frame with fold-changes for each contrast and with uniprot identifiers.}
+
+\item{data_names}{Integer}
+
+\item{prot_graph}{An Igraph graph with the protein-protein interactions, with vertex as the uniprot identifiers.}
 }
 \value{
 A ggplot with the absolute mean fold-change difference at each distance

@@ -4,13 +4,13 @@
 \alias{uniprot_overlap_venn}
 \title{GO module results distribution plot}
 \usage{
-uniprot_overlap_venn(GO_analysis_data, univariate_results, ctrs_name)
+uniprot_overlap_venn(ctrsSummary, univariateResults)
 }
 \arguments{
-\item{GO_analysis_data}{The GO module results object.}
-
-\item{univariate_results}{A data frame with rownames as the data identifiers (uniprots),
+\item{univariateResults}{A data frame with rownames as the data identifiers (uniprots),
 a column with name log2FC with the log2 fold-changes and a column with name}
+
+\item{GO_analysis_data}{The GO module results object.}
 
 \item{test_plot}{The fold-change distribution of which data will be plotted.}
 }

@@ -2,28 +2,47 @@
 #'@title GO term simplification
 #'@description Filters the list of significant GO for each module by creating a GO hierachy network
 #'and keeping all leaf nodes (unspecific) or root nodes (specific).
-#'@param GO_analysis_data The GO module results object.
+#'@inheritParams setPPIdb
 #'@param ontology The ontology used in the analysis: bp, cc or mf.
-#'@param go_type The type of GO to keep: `specific` or `general`.
+#'@param goType The type of GO to keep: `specific` or `general`.
+#'@param contrast An optional character vector giving the contrasts to apply the
+#'  filter. By default, filters all contrasts.
 #'@importFrom igraph graph_from_graphnel
 #'@importFrom AnnotationDbi makeGOGraph
-simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "specific"){
-    switch(go_type,
-           "specific" = {go_type <- "in"},
-           "general" = {go_type <- "out"})
+simplify_contrast_summaries <- function(object, ontology = "bp", goType = "specific", contrast){
+    switch(goType,
+           "specific" = {goType <- "in"},
+           "general" = {goType <- "out"})
+    ontology <- gsub("^GO:", replacement = "", x = ontology)
+    ontology <- tolower(ontology)
+
     go_network <- makeGOGraph(ontology)
     go_network <- graph_from_graphnel(go_network)
-    go_module_data <- GO_analysis_data$GO_module_results[GO_analysis_data$GO_module_results$adj.p.value <= 0.05,]
 
-    go_module_data <- lapply(unique(go_module_data$module), function(module){
-        module_data <- go_module_data[go_module_data$module == module,]
-        specific_go <- .simplify_go_vector(go_vector = module_data$term_id, ontology = ontology,
-                           go_type = go_type, go_network = go_network)
-        module_data[module_data$term_id %in% specific_go]
+    if(missing(contrast)){ contrast <- contrastName(object)}
+
+    id <- which(contrastName(object) %in% contrast)
+    if(!length(id)){ stop("No valid contrasts found")}
+    for(i in id){
+        object@contrastList[[i]]@contrastSummary <- .simplify_contrast_summary(
+            contrast_summary = object@contrastList[[i]]@contrastSummary,
+            ontology = ontology, goType = goType, go_network = go_network
+        )
+    }
+    validObject(object)
+    object
+}
+
+.simplify_contrast_summary <- function(contrast_summary, ontology = "bp",
+                                       goType = "specific",
+                                       go_network = go_network){
+    contrast_summary_filt <- lapply(unique(contrast_summary$moduleID), function(module){
+        module_data <- contrast_summary[contrast_summary$moduleID == module,]
+        specific_go <- .simplify_go_vector(go_vector = module_data$termID, ontology = ontology,
+                                           go_type = goType, go_network = go_network)
+        module_data[module_data$termID %in% specific_go,]
     })
-    go_module_data <- do.call(rbind, go_module_data)
-    GO_analysis_data$GO_module_results <- go_module_data
-    GO_analysis_data
+    do.call(rbind, contrast_summary_filt)
 }
 
 #'@importFrom igraph V graph_from_graphnel subgraph degree
@@ -40,97 +59,111 @@ simplify_module_tests <- function(GO_analysis_data, ontology = "bp", go_type = "
 }
 
 #'@export
-contrast_results_summary <- function(contrast_tests){
-    contrast_tests$goModuleResults
+regenerate_contrast_summaries <- function(object, contrast, pValueThreshold = 0.05, keepNonSig = FALSE){
+    if(missing(contrast)){ contrast <- contrastName(object)}
+
+    id <- which(contrastName(object) %in% contrast)
+
+    for(ctrs_id in seq_along(contrast_tests_list)){
+        object@contrastList[[id]]@contrastSummary <- .contrast_results_summary(contrast_tests = object@contrastList[[id]]@contrastTests,
+                                                                            pValueThreshold = pValueThreshold, keepNonSig = keepNonSig)
+    }
+
 }
-summarize_go_module_analysis <- function(GO_analysis_data,
-                                        sig_test_threshold = 2/3,
-                                        sig_test = c("GO_module", "module", "GO_network"),
-                                        adj.pvalue = 0.05,
-                                        remove_go = TRUE){
-    # Extract GO module results
-    go_module_data <- GO_analysis_data[[2]]
-    # If no significant data in GO was found return empty data frames
-    if(dim(go_module_data)[1] == 0){
-        return(list(data_summary = list(GO_Module_data = data.frame(),
-                                                 Module_data = data.frame(),
-                                                 GO_data = data.frame()),
-                             p_val_summary = data.frame()))
-    }
-    # Adding GO module data to results
-    go_module_data$type <- "GO Term Module"
 
-    go_res <- go_module_data[,c("contrast", "module",
-                                "term_id","term_description")]
+.contrast_results_summary <- function(contrast_tests, pValueThreshold, keepNonSig = FALSE){
+    go_module_res <- contrast_tests$termModuleResults
+    go_module_res$isSig <- go_module_res$adj.p.value <= pValueThreshold & !is.na(go_module_res$adj.p.value)
 
-    go_res$GO_Module_mean_FC <- go_module_data[,c("mean_fc")]
-    go_res["GO_module_adj_pvalue"] <- go_module_data["adj.p.value"]
+    module_res <- contrast_tests$moduleResults
+    module_res$isSig <- module_res$adj.p.value <= pValueThreshold & !is.na(module_res$adj.p.value)
 
-    # Duplicating module data for each GO in the module found
-    module_data <- GO_analysis_data[[1]]
-    module_data <- module_data[sapply(go_res$module, function(module_id){which(module_data$module == module_id)}),]
-    module_data$term_id <- go_res$term_id
-    module_data$term_description <- go_res$term_description
-    module_data$type <- "Module"
-    module_data$test <- "Module_Test"
+    go_res <- contrast_tests$termResults
+    go_res$isSig <- go_res$adj.p.value <= pValueThreshold & !is.na(go_res$adj.p.value)
 
-    # Adding duplicated module data to GO module results
-    go_res$Module_mean_FC <- module_data[,c("mean_fc")]
-    go_res$Module_adj_pvalue <- module_data[,c("adj.p.value")]
+    module_dict <- seq_len(nrow(module_res))
+    names(module_dict) <- module_res$moduleID
 
-    # Repeating the same two last steps for the full GO term data
-    # Duplicating GO general data for each GO in the modules
-    go_data <- GO_analysis_data[[3]]
-    go_data <- go_data[sapply(go_res$term_id, function(term){which(go_data$term_id == term)}),]
-    go_data$module <- go_res$module
-    go_data$type <- "GO Term"
+    go_dict <- seq_len(nrow(go_res))
+    names(go_dict) <- go_res$termID
 
-    # Adding GO data to final result matrix
-    go_res$GO_Term_mean_FC <- go_data[,c("mean_fc")]
-    go_res$GO_Term_adj_pvalue <- go_data[,c("adj.p.value")]
+    contrast_summary <- go_module_res[c("contrastName", "moduleID",
+                                        "termSource", "termID",
+                                        "termDescription")]
+    module_merge <- module_res[module_dict[go_module_res$moduleID],]
+    go_merge <- go_res[go_dict[go_module_res$termID],]
 
-    go_module_sig <- data.frame("significant" = go_res$GO_module_adj_pvalue <= adj.pvalue,
-                                "significant_num" = as.numeric(go_res$GO_module_adj_pvalue <= adj.pvalue))
-
-    go_res$go_module_sig <- go_module_sig$significant
-
-    # Calculating which GO to keep depending on thresholds and tests
-    sig_res <- data.frame("module" = go_res$Module_adj_pvalue <= adj.pvalue,
-                          "GO_module" = go_module_sig$significant,
-                          "GO_network" = go_res$GO_Term_adj_pvalue <= adj.pvalue)
-
-    significant_module_terms <- apply(sig_res[sig_test], 1, function(p_vals){
-        sum(p_vals)/length(p_vals) >= sig_test_threshold
+    selected_results <- lapply(c("isSig", "regulated", "meanFC", "adj.p.value"), function(sel_col){
+        cbind(module_merge[sel_col], go_merge[sel_col], go_module_res[sel_col])
     })
+    selected_results <- do.call(cbind, selected_results)
+    selected_results
+    contrast_summary[c("Module.isSig", "Term.isSig", "ModuleTerm.isSig",
+            "Module.regulated", "Term.regulated", "ModuleTerm.regulated",
+            "Module.meanFC", "Term.meanFC", "ModuleTerm.meanFC",
+            "Module.adj.p.value", "Term.adj.p.value", "ModuleTerm.adj.p.value",
+            "proteinIDs")] <- cbind(selected_results,
+                                    go_module_res["proteinIDs"])
 
-    # Adding the final significant GO to keep in the final results matrix
-    go_res$module_sig <- sig_res$module
-    go_res$go_term_sig <- sig_res$GO_network
-    go_res$significant_module_terms <- significant_module_terms
-    go_res$significant_go_module_terms_num <- go_module_sig[["significant_num"]]
-
-    # Adding the final significant GO to keep in each data frame
-    module_data$significant <- sig_res$module
-    module_data$significant_num <- as.numeric(sig_res$module)
-
-    go_data$significant <- sig_res$GO_network
-    go_data$significant_num <- as.numeric(sig_res$GO_network)
-
-    go_module_data$significant <- go_module_sig[["significant"]]
-    go_module_data$significant_num <- go_module_sig[["significant_num"]]
-
-    # Return the whole data frames and optionally remove non-significant GO in the results
-    if(remove_go){
-        full_summary <- list(data_summary = list(GO_Module_data = go_module_data[significant_module_terms,],
-                                                 Module_data = module_data[significant_module_terms,],
-                                                 GO_data = go_data[significant_module_terms,]),
-                             p_val_summary = go_res[significant_module_terms,])
+    if(keepNonSig){
+        return(contrast_summary)
     } else{
-        full_summary <- list(data_summary = list(GO_Module_data = go_module_data,
-                                                 Module_data = module_data,
-                                                 GO_data = go_data),
-                             p_val_summary = go_res)
+        keep <- apply(contrast_summary[c("Module.isSig", "Term.isSig",
+                                         "ModuleTerm.isSig")], 1, any)
+        return(contrast_summary[keep,])
     }
+}
 
-    full_summary
+#' @export
+#'@title Contrast summaries filter
+#'@description Filters module terms in the contrast summary data.frame of
+#'  selected/all contrasts depending on a logical expression from the
+#'  Module/Term/ModuleTerm tests to reduce the number of plots. The filter
+#'@inheritParams setPPIdb
+#'@inheritParams simplify_contrast_summaries
+#'@param sigExpression A logical expression using some/all variable names
+#'  Module, Term and/or ModuleTerm. See the examples.
+#'
+filter_contrast_summaries <- function(object, sigExpression, contrast){
+    if(missing(contrast)){ contrast <- contrastName(object)}
+
+    id <- which(contrastName(object) %in% contrast)
+
+    substitute(sigExpression)
+
+    if(!length(id)){ stop("No valid contrasts found")}
+    if(is(sigExpression, "call") || is(sigExpression, "name")){
+        for(i in id){
+            object@contrastList[[i]]@contrastSummary <-.filter_contrast_summary(
+                contrast_summary = object@contrastList[[i]]@contrastSummary,
+                sigExpression = substitute(sigExpression)
+            )
+        }
+    } else if(is(sigExpression, "character")){
+        for(i in id){
+            object@contrastList[[i]]@contrastSummary <-.filter_contrast_summary(
+                contrast_summary = object@contrastList[[i]]@contrastSummary,
+                sigExpression = sigExpression
+            )
+        }
+    } else{stop("Invalid sigExpression")}
+
+    validObject(object)
+    object
+}
+
+.filter_contrast_summary <- function(contrast_summary, sigExpression){
+    if(!is(sigExpression, "call") & !is(sigExpression, "name") & !is(sigExpression, "character")){
+        stop("sigExpression must be an expression or character",
+             " using Module, Term and ModuleTerm")}
+    sig_data <- contrast_summary[paste0(c("Module", "Term", "ModuleTerm"),
+                                        ".isSig")]
+    names(sig_data) <- gsub(pattern = ".isSig", replacement = "",
+                            names(sig_data))
+    if(is(sigExpression, "character")){
+        keep <- eval(expr = parse(text = sigExpression), envir = sig_data)
+    } else{
+        keep <- eval(expr = sigExpression, envir = sig_data)
+    }
+    contrast_summary[keep,]
 }

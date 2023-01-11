@@ -50,6 +50,9 @@ setValidity("PPIdb", function(object) {
     if (length(object@clusterFun) != 1 | !is(object@clusterFun, "character")){"Invalid clusterFun"}
 })
 
+
+
+
 #' @title Create a new ProteoNetExp object
 #' @description Initialize a new ProteoNetExp object using quantitative
 #'   proteomics data, group information and proteinIDs information as inputs.
@@ -121,7 +124,7 @@ createProteoNetExp <- function(assayData, phenoData, featureData, uniprotCol){
 #' @importFrom igraph subgraph V
 #' @export
 #'
-setPPIdb <- function(object, PPIgraph, databaseInfo, keepUnmatched = FALSE){
+setPPIdb <- function(object, PPIgraph, databaseInfo, keepUnmatched = TRUE){
     if (missing(databaseInfo)){
         message("No metadata specified about the database")
         databaseInfo <- "Undefined PPI network"

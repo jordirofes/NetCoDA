@@ -1,3 +1,3 @@
-test_that("multiplication works", {
-  expect_equal(2 * 2, 4)
+test_that("Cluster Enrichment Works", {
+    expect_equal(nrow(enrichResults(test_proteoNetExp)), 160)
 })

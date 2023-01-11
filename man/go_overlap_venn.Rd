@@ -5,20 +5,20 @@
 \title{GO module results distribution plot}
 \usage{
 go_overlap_venn(
-  GO_analysis_data,
-  univariate_results,
-  ctrs_name,
-  enrich_test,
+  ctrsSummary,
+  univariateResults,
+  enrichTest,
   ontology = "BP",
-  organism_ora = "hsapiens",
-  organism_gsea = "org.Hs.eg.db"
+  organismORA = "hsapiens",
+  organismGSEA = "org.Hs.eg.db",
+  maxGSSize
 )
 }
 \arguments{
-\item{GO_analysis_data}{The GO module results object.}
-
-\item{univariate_results}{A data frame with rownames as the data identifiers (uniprots),
+\item{univariateResults}{A data frame with rownames as the data identifiers (uniprots),
 a column with name log2FC with the log2 fold-changes and a column with name}
+
+\item{GO_analysis_data}{The GO module results object.}
 
 \item{test_plot}{The fold-change distribution of which data will be plotted.}
 }
