@@ -58,13 +58,17 @@ simplify_contrast_summaries <- function(object, ontology = "bp", goType = "speci
     names(degree_dist)[degree_dist == min(degree_dist)]
 }
 
+#'@title Regenerate contrast summaries
+#'@description Regenerates the summary data if a filter has been applied
+#'@inheritParams modulePPIanalysis
+#'@param keepNonSig Boolean that indicates if non-significant GO terms will be keep.
 #'@export
-regenerate_contrast_summaries <- function(object, contrast, pValueThreshold = 0.05, keepNonSig = FALSE){
-    if(missing(contrast)){ contrast <- contrastName(object)}
+regenerate_contrast_summaries <- function(object, contrasts, pValueThreshold = 0.05, keepNonSig = FALSE){
+    if(missing(contrasts)){ contrasts <- contrastName(object)}
 
-    id <- which(contrastName(object) %in% contrast)
+    ctrs_ids <- which(contrastName(object) %in% contrasts)
 
-    for(ctrs_id in seq_along(contrast_tests_list)){
+    for(id in ctrs_ids){
         object@contrastList[[id]]@contrastSummary <- .contrast_results_summary(contrast_tests = object@contrastList[[id]]@contrastTests,
                                                                             pValueThreshold = pValueThreshold, keepNonSig = keepNonSig)
     }

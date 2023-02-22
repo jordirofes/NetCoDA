@@ -1,10 +1,11 @@
-
+#'@rdname ProteoNetExp
 setClass("PPIdb", slots = list(
     PPIgraph = "ANY",
     PPIcommunities = "list",
     databaseInfo = "character",
     clusterFun = "character"
 ))
+#'@rdname ProteoNetExp
 setClass("enrichData", slots = list(
     enrichResults = "data.frame",
     geneSets = "list",
@@ -13,6 +14,21 @@ setClass("enrichData", slots = list(
     enrichInfo = "character"
 ))
 
+#'@name ProteoNetExp
+#'@title ProteoNetExp
+#'@description The ProteoNetExp object that contains the experimental data, the
+#'  protein-protein interaction network, the cluster data and the results from
+#'  the ProteoNet workflow.
+#'@param PPIgraph Protein-protein interaction igraph network
+#'@param PPIcommunities Protein-protein interaction modules detected from the network
+#'@param databaseInfo PPI database information added by the user
+#'@param clusterFun Cluster function used to detect modules in the PPI network
+#'@param object The ProteoNetExp object
+#'@param contrast A vector of contrast names that match with the ones in the
+#'  ProteoNetExp object to extract results from a subset of contrasts. If
+#'  missing, retrieves all results from all contrasts
+#'@param value Value assigned to the ProteoNetObject
+#'@param PPIcoverage Returns the protein coverage from the database
 setClass("ProteoNetExp", slots = list(
     experimentalData = "SummarizedExperiment",
     PPIdb = "PPIdb",
@@ -28,7 +44,7 @@ setClass("contrastResults", slots = list(
     contrastSummary = "data.frame",
     contrastParams = "character"
 ))
-
+#'@rdname ProteoNetExp
 #' @importFrom igraph graph_from_edgelist simplify
 PPIdb <- function(PPIgraph = matrix(nrow = 0, ncol = 2),
                   PPIcommunities = list(),
@@ -123,8 +139,7 @@ createProteoNetExp <- function(assayData, phenoData, featureData, uniprotCol){
 #' @importFrom SummarizedExperiment rowData
 #' @importFrom igraph subgraph V
 #' @export
-#'
-setPPIdb <- function(object, PPIgraph, databaseInfo, keepUnmatched = TRUE){
+setPPIdb <- function(object, PPIgraph, databaseInfo){
     if (missing(databaseInfo)){
         message("No metadata specified about the database")
         databaseInfo <- "Undefined PPI network"
@@ -144,9 +159,5 @@ setPPIdb <- function(object, PPIgraph, databaseInfo, keepUnmatched = TRUE){
             " (", round(length(which(keep))/length(keep) * 100, 2), "%)",
             " Uniprots were matched in the PPI network")
     rowData(object@experimentalData)$PPIdbDetected <- keep
-    if(keepUnmatched){
-        return(object)
-    }
-    object@experimentalData <- object@experimentalData[keep,]
     object
 }

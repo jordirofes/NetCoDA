@@ -8,6 +8,8 @@
 #'@param edge_thr Threshold percentage to remove lowly connected edges.
 #'@param reunite_vertex Boolean that indicates to reconnect vertex with all its
 #'edges removed, and reconnects them with its most connected vertex.
+#'@importFrom utils combn
+#'@importFrom igraph graph_from_data_frame delete.edges E subgraph.edges add.edges get.edge.attribute communities
 calculate_consensus_cluster <- function(graph, ntries, clus_fun,
                                         rand.seed = 12345, edge_thr = 0.2, reunite_vertex = TRUE){
 

@@ -3,9 +3,6 @@
 #'@description Creates a html table with the fold-change of the modules, go_modules and
 #'go_network and marks them if they are up or down-regulated
 #'@param GO_analysis_data The GO module results object.
-#'@param sig_test_threshold The percentage of tests that should be significant to report.
-#'@param adj.pvalue The adjusted p-value to report a test as significant.
-#'@param remove_go A boolean to remove non-significant results in the results.
 #'@importFrom DT datatable formatRound formatStyle
 significant_GO_module_table <- function(GO_analysis_data){
     go_results <- GO_analysis_data[["p_val_summary"]]
@@ -33,17 +30,13 @@ significant_GO_module_table <- function(GO_analysis_data){
 #'@export
 #'@title GO module results violin plot
 #'Creates a violin plot with the significant GO terms.
-#'@param GO_analysis_data The GO module results object.
-#'@param sig_test_threshold The percentage of tests that should be significant to report.
-#'@param sig_test A vector that indicates the tests where the threshold will be applied.
-#' One or many of: `GO_module`, `module` and `GO_network`.
-#'@param adj.pvalue The adjusted p-value to report a test as significant.
-#'@param remove_go A boolean to remove non-significant results in the results.
+#'@inheritParams fc_distribution
+#'@param adj.p.value p-value threshold for significance filtering of GO
 #'@importFrom ggpubr ggviolin
 #'@importFrom ggplot2 xlab ylab theme_minimal theme geom_errorbar geom_point geom_text geom_hline
 #'@importFrom ggplot2 facet_grid scale_color_manual scale_shape_manual scale_size_manual ggtitle guides
 
-significant_violin_plot <- function(ctrsResults, univariateResults, p.val.threshold = 0.05){
+significant_violin_plot <- function(ctrsResults, univariateResults, adj.p.value = 0.05){
 
     plot_data <- .summarize_test_data(ctrsResults)
 
@@ -61,12 +54,12 @@ significant_violin_plot <- function(ctrsResults, univariateResults, p.val.thresh
                     row.names = NULL)
     })
     plot_data <- do.call(rbind, plot_data)
-    plot_data$significant <- as.numeric(plot_data$adj.p.value) <= p.val.threshold
+    plot_data$significant <- as.numeric(plot_data$adj.p.value) <= adj.p.value
     plot_data$proteinFC <- ctrsResults@foldChanges[plot_data$proteinIDs]
     plot_data <- plot_data[!is.na(plot_data$proteinFC) & !plot_data$proteinFC == "NA",]
 
     if(!missing(univariateResults)){
-        univariate_sig_list <- as.numeric(univariateResults$adj.P.Val) <= p.val.threshold
+        univariate_sig_list <- as.numeric(univariateResults$adj.P.Val) <= adj.p.value
         names(univariate_sig_list) <- rownames(univariateResults)
 
         plot_data$univariate_significant <- univariate_sig_list[plot_data$proteinIDs]
@@ -154,9 +147,7 @@ significant_violin_plot <- function(ctrsResults, univariateResults, p.val.thresh
 #'@export
 #'@title GO module results violin plots for each module plot
 #'@description Creates a violin plot with the significant GO terms for each module.
-#'@param GO_analysis_data The GO module results object.
-#'@param adj.pvalue The adjusted p-value to report a test as significant.
-#'@param remove_go A boolean to remove non-significant results in the results.
+#'@inheritParams fc_distribution
 #'@importFrom ggplot2 theme_minimal theme geom_boxplot geom_point geom_text geom_vline ggtitle
 
 significant_module_violin_plot <- function(ctrsResults){
@@ -209,17 +200,17 @@ significant_module_violin_plot <- function(ctrsResults){
 }
 
 
-#'@export
-#'@title GO module networks
-#'@description Creates a GO module network with the results
-#'@param go_analysis_data The GO analysis object
-#'@param significant Boolean that indicates if only significant GO will be plot in the network
-#'@param ontology The ontology from which the network will be created
-#'@param adj.p.value The threshold of significance for filtering if significant is TRUE
-#'@importFrom AnnotationDbi makeGOGraph
-#'@importFrom igraph graph_from_graphnel subgraph set.vertex.attribute
+#' @export
+#' @title GO module networks
+#' @description Creates a GO module network with the results
+#' @param go_analysis_data The GO analysis object
+#' @param significant Boolean that indicates if only significant GO will be plot in the network
+#' @param ontology The ontology from which the network will be created
+#' @param adj.p.value The threshold of significance for filtering if significant is TRUE
+#' @importFrom AnnotationDbi makeGOGraph
+#' @importFrom igraph graph_from_graphnel subgraph set.vertex.attribute
 module_go_term_network <- function(go_analysis_data, significant, ontology = "bp", adj.p.value = 0.05){
-    igraph_go <- AnnotationDbi::makeGOGraph(ont = ontology)
+    igraph_go <- makeGOGraph(ont = ontology)
     igraph_go <- graph_from_graphnel(igraph_go)
 
     lapply(go_analysis_data, function(ctrs){
@@ -255,20 +246,26 @@ module_go_term_network <- function(go_analysis_data, significant, ontology = "bp
         found_modules[!sapply(found_modules, length) == 0]
     })
 }
-#'@export
+
+#' @title GO module dendogram plots
+#' @description Creates a GO module network results plot for each module
+#'@inheritParams annotate_clusters
+#'@inheritParams export_results_excel
+#'@inheritParams modulePPIanalysis
 #'@importFrom GOSemSim godata
 #'@importFrom igraph graph_from_graphnel
 #'@importFrom AnnotationDbi makeGOGraph
-plot_module_go_dendograms <- function(object, ont, outputDir = "./", fileName = "network_plot", organism_db, rand_seed = 123){
+#'@importFrom grDevices pdf dev.off
+plot_module_go_dendograms <- function(object, ontology, outputDir = "./", fileName = "network_plot", organismDB, rand.seed = 123){
 
     ont_obj <- object@enrichData@enrichSources
     ont_obj <- gsub(pattern = "^GO:", replacement = "", ont_obj)
     ont_obj <- tolower(ont_obj)
 
-    if(!tolower(ont) %in% ont_obj){stop("The object must contain as enrichment sources BP, CC or MF.")}
+    if(!tolower(ontology) %in% ont_obj){stop("The object must contain as enrichment sources BP, CC or MF.")}
 
     full_go_graph <- graph_from_graphnel(makeGOGraph(ont = tolower(ont_obj)))
-    go_dt <- godata(OrgDb = organism_db, ont = tolower(ont_obj))
+    go_dt <- godata(OrgDb = organismDB, ont = tolower(ont_obj))
 
     ontology_list <- lapply(1:14, function(go_lev) {
         clusterProfiler:::getGOLevel(toupper(ont_obj), go_lev)
@@ -277,13 +274,13 @@ plot_module_go_dendograms <- function(object, ont, outputDir = "./", fileName = 
     for(contrast_results in object@contrastList){
         pdf(paste0(outputDir, fileName, "_", make.names(contrastName(contrast_results)), ".pdf"))
         print(.module_go_networks(contrast_results = contrast_results, full_go_graph = full_go_graph,
-                                  ontology_list = ontology_list, ont_obj = ont_obj, rand_seed = rand_seed))
+                                  ontology_list = ontology_list, ont_obj = ont_obj, rand.seed = rand.seed))
 
         dev.off()
     }
 }
 
-.module_go_networks <- function(contrast_results, full_go_graph, ontology_list, ont_obj, rand_seed){
+.module_go_networks <- function(contrast_results, full_go_graph, ontology_list, ont_obj, rand.seed){
 
     contrast_summary <- contrast_results@contrastSummary
     module_ids <- unique(contrast_summary$moduleID)
@@ -293,11 +290,12 @@ plot_module_go_dendograms <- function(object, ont, outputDir = "./", fileName = 
     names(module_go_data) <- module_ids
 
     lapply(module_go_data, .module_go_network, full_go_graph = full_go_graph,
-            ontology_list = ontology_list, ont_obj = ont_obj, rand_seed = rand_seed)
+            ontology_list = ontology_list, ont_obj = ont_obj, rand.seed = rand.seed)
 }
 
-#'@importFrom igraph set_vertex_attr get.vertex.attribute
-.module_go_network <- function(module_go_summary, full_go_graph, ontology_list, ont_obj, rand_seed, node_size_scale = 5){
+#'@importFrom igraph set_vertex_attr get.vertex.attribute layout_nicely
+#'@importFrom graphics legend
+.module_go_network <- function(module_go_summary, full_go_graph, ontology_list, ont_obj, rand.seed, node_size_scale = 5){
 
     module_go_summary$ID <- module_go_summary$termID
     module_go_summary$min_go_level <- sapply(module_go_summary$termID, function(term){
@@ -355,7 +353,7 @@ plot_module_go_dendograms <- function(object, ont, outputDir = "./", fileName = 
     module_sig <- ifelse(unique(module_go_summary$Module.isSig), "(Sig.)", "(Not Sig.)")
     legend_sizes <- unique(round(quantile(abs(get.vertex.attribute(go_graph, name = "meanFC")),
                                           c(0, 0.25, 0.5, 0.75, 1)), 3))
-    set.seed(rand_seed)
+    set.seed(rand.seed)
     plot(go_graph, layout = layout_nicely,
          vertex.label = get.vertex.attribute(go_graph, name = "termDescription"),
          vertex.color = module_term_regulated,

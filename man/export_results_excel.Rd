@@ -2,6 +2,8 @@
 % Please edit documentation in R/results_export.R
 \name{export_results_excel}
 \alias{export_results_excel}
+\alias{export_results_excel,ProteoNetExp-method}
+\alias{export_results_excel,list-method}
 \title{Export module PPI analysis results}
 \usage{
 export_results_excel(
@@ -9,6 +11,23 @@ export_results_excel(
   outputDir = "./",
   fileName = "PPI_Results",
   contrast,
+  col_widths = 5,
+  col_sig = 6:8
+)
+
+\S4method{export_results_excel}{ProteoNetExp}(
+  object,
+  outputDir = "./",
+  fileName = "PPI_Results",
+  contrast,
+  col_widths = 5,
+  col_sig = 6:8
+)
+
+\S4method{export_results_excel}{list}(
+  object,
+  outputDir = "./",
+  fileName = "PPI_Results",
   col_widths = 5,
   col_sig = 6:8
 )
@@ -23,7 +42,9 @@ export_results_excel(
 \item{contrast}{An optional character vector giving the contrasts to apply the
 filter. By default, filters all contrasts.}
 
-\item{GO_ana}{The GO module results object.}
+\item{col_widths}{Column widths}
+
+\item{col_sig}{Columns that correspond to the significance of the test and marks them with colors}
 }
 \description{
 Exports a list of contrastSummary objects into excel sheets.

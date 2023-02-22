@@ -12,6 +12,24 @@ RoxygenNote: 7.2.2
 Suggests: 
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+Imports:
+    AnnotationDbi,
+    gprofiler2,
+    igraph,
+    limma,
+    matrixStats,
+    reticulate,
+    clusterProfiler,
+    ggplot2,
+    ggpubr,
+    SummarizedExperiment,
+    VennDiagram,
+    DT,
+    RColorBrewer,
+    cowplot,
+    openxlsx,
+    qpdf,
+    GOSemSim
 VignetteBuilder: knitr
 Config/testthat/edition: 3

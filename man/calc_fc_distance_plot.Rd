@@ -10,24 +10,35 @@ calc_fc_distance_plot(
   contrasts,
   max_dist = 7,
   random = TRUE,
-  ntries = 50,
+  nrep = 50,
   distribution = FALSE,
   violin = FALSE,
   return_dt = FALSE,
-  palette = FALSE,
-  distance_score = c("fold change", "correlation"),
-  fc_calc_fun = c("linear model", "manual"),
-  ...
+  palette = TRUE,
+  palette_name = "Dark2",
+  custom_colors = NA,
+  distance_score = c("fold change", "correlation", "equal sign"),
+  fcCalcFun = c("linear model", "manual", "mean", "none"),
+  useGeometricMean = TRUE,
+  isDataLog2 = TRUE
 )
 }
 \arguments{
+\item{object}{A ProteoNetExp object}
+
+\item{groupVariable}{A string with the name of group variable available in
+featureData or a}
+
+\item{contrasts}{A vector of linear contrasts similar to the ones given in the
+limma package. See examples}
+
 \item{max_dist}{The maximum distance to be plotted.}
 
 \item{random}{A boolean that indicates to plot the expected random absolute
 mean fold-change}
 
-\item{ntries}{The number of random permutations to be calculated if random
-equals TRUE}
+\item{nrep}{Number of bootstrap samples to sample. Increases statistical
+p-value precision.}
 
 \item{distribution}{A boolean that indicates if the whole absolute mean fold-change
 differences have to be plot}
@@ -38,17 +49,24 @@ differences have to be plot}
 
 \item{palette}{A boolean that indicates if a RColorBrewer palette will be used.}
 
-\item{distance_score}{The score to be used in the distance calculations, one of fold change or correlation}
+\item{palette_name}{An RColorBrewer palette name. See brewer.pal.info for the complete list of names.}
 
-\item{fc_calc_fun}{The fold-change calculation function}
+\item{custom_colors}{Vector of colors for each contrast to be plotted. Overrides the palette default.}
 
-\item{...}{Other parameters available in fold_change_calc}
+\item{distance_score}{The score to be used in the distance calculations, one of fold change, correlation or equal sign.}
 
-\item{data_fc}{Data frame with fold-changes for each contrast and with uniprot identifiers.}
+\item{fcCalcFun}{Function used to calculate log2 fold changes. One of linear
+model, manual, mean and none. Linear model uses a linear model to calculate
+fold-changes; manual calculates them directly by subtracting a subset of
+samples from another; mean calculates the mean between a subset of samples,
+useful when results are ratios between samples and none returns the data
+without applying any transformation, useful when the data is already in
+fold-change format.}
 
-\item{data_names}{Integer}
+\item{useGeometricMean}{Boolean that indicates if the user wants to calculate
+mean fold-changes with the geometric or aritmetic mean.}
 
-\item{prot_graph}{An Igraph graph with the protein-protein interactions, with vertex as the uniprot identifiers.}
+\item{isDataLog2}{Boolean that indicates if the protein data is in log2 format}
 }
 \value{
 A ggplot with the absolute mean fold-change difference at each distance

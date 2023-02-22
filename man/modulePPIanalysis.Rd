@@ -14,7 +14,7 @@ modulePPIanalysis(
   nrep = 19999,
   minProteins = 3,
   rand.seed = 123,
-  fcCalcFun = c("linear_model", "manual"),
+  fcCalcFun = c("linear model", "manual", "mean", "none"),
   isDataLog2 = TRUE,
   useGeometricMean = TRUE,
   useAllProteins = TRUE
@@ -23,20 +23,42 @@ modulePPIanalysis(
 \arguments{
 \item{object}{A ProteoNetExp object}
 
-\item{groupVariable}{A string with the name of group variable available in featureData or a}
+\item{groupVariable}{A string with the name of group variable available in
+featureData or a}
 
-\item{contrasts}{A vector of linear contrasts similar to the ones given in the limma package. See examples}
+\item{contrasts}{A vector of linear contrasts similar to the ones given in the
+limma package. See examples}
 
-\item{test}{Test to detect coordinates changes either z.bootstrap or binomial}
+\item{test}{Test to detect coordinated changes, either z.bootstrap or binomial}
+
+\item{pValueThreshold}{p-value threshold for the statistical test}
 
 \item{pAdjustMethod}{Type of p-value correction for GO term analysis tests.}
 
-\item{nrep}{Number of bootstrap samples to sample.}
+\item{nrep}{Number of bootstrap samples to sample. Increases statistical
+p-value precision.}
 
 \item{minProteins}{Minimum length of module to perform the tests.}
 
 \item{rand.seed}{Random seed to ensure reproducible results}
+
+\item{fcCalcFun}{Function used to calculate log2 fold changes. One of linear
+model, manual, mean and none. Linear model uses a linear model to calculate
+fold-changes; manual calculates them directly by subtracting a subset of
+samples from another; mean calculates the mean between a subset of samples,
+useful when results are ratios between samples and none returns the data
+without applying any transformation, useful when the data is already in
+fold-change format.}
+
+\item{isDataLog2}{Boolean that indicates if the protein data is in log2 format}
+
+\item{useGeometricMean}{Boolean that indicates if the user wants to calculate
+mean fold-changes with the geometric or aritmetic mean.}
+
+\item{useAllProteins}{Boolean that indicates if all proteins from the
+experiment will be used for the bootstrap Z test random permutations.}
 }
 \description{
-Calculates significantly up and down-regulated modules and GO terms using a bootstrap test.
+Calculates significantly up and down-regulated modules and GO
+terms using a bootstrap test.
 }

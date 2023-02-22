@@ -4,7 +4,7 @@
 \alias{setPPIdb}
 \title{Set a PPI database}
 \usage{
-setPPIdb(object, PPIgraph, databaseInfo, keepUnmatched = TRUE)
+setPPIdb(object, PPIgraph, databaseInfo)
 }
 \arguments{
 \item{object}{A ProteoNetExp object}

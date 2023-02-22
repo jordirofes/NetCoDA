@@ -1,4 +1,3 @@
-#'@export
 #'@importFrom ggplot2 ggplot geom_point geom_segment geom_vline geom_text theme_minimal theme xlab ylab scale_color_manual
 #'@importFrom VennDiagram draw.pairwise.venn
 #'@importFrom cowplot plot_grid
@@ -63,9 +62,17 @@
     plot_grid(p_d, plot_grid(venn_plot, nrow = 8, ncol = 1), rel_widths = c(7, 1))
 }
 
+#'@title Compare contrast plots
+#'@description Creates lollipop plots that compare the mean fold-change between 2 contrasts
+#'@inheritParams export_results_excel
+#'@param contrastList A list of length 2 vectors with the contrast to compare.
+#'  These names must match the names of the contrasts in the ProteoNetExp
+#'@param combinePDF A boolean that indicates if the resulting plots will be combine into a single pdf file.
+#'@param dtColors A string vector of length 2 with the colors of the lollipops of each contrast.
 #'@export
 #'@importFrom qpdf pdf_combine
-compare_contrasts_plot <- function(object, contrastList, output_dir = "./", output_name = "compared_contrasts_lollipop", combine_pdf = FALSE, ...){
+compare_contrasts_plot <- function(object, contrastList, outputDir = "./",
+                                   fileName = "compared_contrasts_lollipop", combinePDF = FALSE, dtColors = c("steelblue1", "indianred1")){
     if(!all(sapply(contrastList, length) == 2)){stop("All elements from the contrast list must be of length 2")}
 
     contrast_names <- contrastName(object)
@@ -91,15 +98,15 @@ compare_contrasts_plot <- function(object, contrastList, output_dir = "./", outp
         } else{
             plot_size <- 50
         }
-        pdf(paste0(output_dir, paste0(make.names(contrast_names), collapse = "_"), "_", output_name, ".pdf"),
+        pdf(paste0(outputDir, paste0(make.names(contrast_names), collapse = "_"), "_", fileName, ".pdf"),
             width = plot_size, height = plot_size)
-        print(.compare_ctrs_lollipop(contrast_summaries, ...))
+        print(.compare_ctrs_lollipop(contrast_summaries, dt_colors = dtColors))
         dev.off()
     }
-    if(combine_pdf){
-        created_files <- list.files(output_dir, pattern = paste0(output_name, ".pdf"), full.names = TRUE)
+    if(combinePDF){
+        created_files <- list.files(outputDir, pattern = paste0(fileName, ".pdf"), full.names = TRUE)
         pdf_combine(created_files,
-                      output = paste0(output_dir, output_name, ".pdf"))
+                      output = paste0(outputDir, fileName, ".pdf"))
         unlink(created_files)
     }
 }

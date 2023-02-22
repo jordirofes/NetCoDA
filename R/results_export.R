@@ -4,14 +4,16 @@
 #'@description Exports a list of contrastSummary objects into excel sheets.
 #'@inheritParams setPPIdb
 #'@inheritParams simplify_contrast_summaries
-#'@param GO_ana The GO module results object.
 #'@param outputDir The the output dir were the file will be saved (must end with '/')
 #'@param fileName An optional file name given to the output. It defaults to PPI_Results.
+#'@param col_widths Column widths
+#'@param col_sig Columns that correspond to the significance of the test and marks them with colors
 #'@importFrom openxlsx createStyle createWorkbook addWorksheet setColWidths writeData addStyle saveWorkbook
 setGeneric("export_results_excel", def = function(object, outputDir = "./", fileName = "PPI_Results", contrast, col_widths = 5, col_sig = 6:8){
     standardGeneric("export_results_excel")
 })
 
+#'@rdname export_results_excel
 setMethod("export_results_excel", signature = c("ProteoNetExp"), function(object, outputDir = "./", fileName = "PPI_Results", contrast, col_widths = 5, col_sig = 6:8){
     if(missing(contrast)){
         contrasts_results <- contrastSummary(object)
@@ -24,6 +26,8 @@ setMethod("export_results_excel", signature = c("ProteoNetExp"), function(object
                 fileName = fileName, contrasts_names = contrasts_names,
                 col_widths = col_widths, col_sig = col_sig)
 })
+
+#'@rdname export_results_excel
 setMethod("export_results_excel", signature = c("list"), function(object, outputDir = "./",
                                                                   fileName = "PPI_Results", col_widths = 5, col_sig = 6:8){
     .export_excel(contrasts_results = object, outputDir = outputDir,
@@ -61,21 +65,36 @@ setMethod("export_results_excel", signature = c("list"), function(object, output
                  overwrite = TRUE)
 }
 
-#'@export
+
+#'@title Univariate GO results
+#'@description Generates univariate overrepresentation analysis (ORA) and gene
+#'  set enrichment analysis (GSEA) results from a list univariate results.
+#'@param univariateResultsList A list of data frames with columns adj.P.Val and logFC and rownames the protein identifiers.
+#'@param enrichTest One of ORA or GSEA that indicates the test to perform.
+#'@param organismORA Organism database to be used in ORA analysis (hsapiens, mmusculus...). See \code{\link{gost}} for more information.
+#'@param organismGSEA Organism database to be used in the GSEA analysis. See the \code{\link{AnnotationDb-class}} for more information.
+#'@param simplify Boolean that indicates if GO terms have to be simplified and only keep the most specific or inespecific terms.
+#'@inheritParams export_results_excel
+#'@inheritParams simplify_contrast_summaries
 #'@importFrom gprofiler2 gost
 #'@importFrom openxlsx createStyle createWorkbook addWorksheet setColWidths writeData addStyle saveWorkbook
 #'@importFrom clusterProfiler gseGO
-univariate_GO_test_results <- function(univariate_results_list, enrich_test,
-                                       ontology = "BP", organism_ora = "hsapiens",
-                                       organism_gsea = "org.Hs.eg.db", outputDir = "./",
-                                       simplify = FALSE, go_type = "in", output_name = "results"){
-    switch(enrich_test, "ora" = {
+#'@importFrom grDevices pdf dev.off
+univariate_GO_test_results <- function(univariateResultsList, enrichTest,
+                                       ontology = "BP", organismORA = "hsapiens",
+                                       organismGSEA = "org.Hs.eg.db", outputDir = "./",
+                                       simplify = FALSE, goType = "specific", fileName = "results"){
+    switch(goType,
+           "specific" = {goType <- "in"},
+           "general" = {goType <- "out"})
+
+    switch(enrichTest, "ora" = {
         ontology_id <- toupper(ontology)
         ontology_id <- paste0("GO:", ontology_id)
         dt_workbook <- createWorkbook()
-        for(univariate_results_id in seq_along(univariate_results_list)){
-
-            univariate_results <- univariate_results_list[[univariate_results_id]]
+        for(univariate_results_id in seq_along(univariateResultsList)){
+            ctrs_name <- names(univariateResultsList)[univariate_results_id]
+            univariate_results <- univariateResultsList[[univariate_results_id]]
             univ_res_ordered <- univariate_results[order(univariate_results$adj.P.Val), , drop = FALSE]
             enrich_unis <- rownames(univ_res_ordered)[univ_res_ordered$adj.P.Val <= 0.05]
 
@@ -85,7 +104,7 @@ univariate_GO_test_results <- function(univariate_results_list, enrich_test,
                 next
             } else{
                 univariate_enrich <- gost(enrich_unis, custom_bg = rownames(univ_res_ordered),
-                                          organism = organism_ora, correction_method = "gSCS",
+                                          organism = organismORA, correction_method = "gSCS",
                                           sources = ontology_id)
                 ora_results <- univariate_enrich$result
             }
@@ -93,7 +112,7 @@ univariate_GO_test_results <- function(univariate_results_list, enrich_test,
             if(simplify){
                 simplified_go <- .simplify_go_vector(go_vector = ora_results$term_id,
                                                      ontology = tolower(ontology),
-                                                     go_type = go_type)
+                                                     go_type = goType)
                 ora_results <- ora_results[ora_results$term_id %in% simplified_go,]
             }
 
@@ -103,15 +122,15 @@ univariate_GO_test_results <- function(univariate_results_list, enrich_test,
         }
         saveWorkbook(dt_workbook,
                      file = paste0(outputDir, "Univariate_ORA_", ontology, "_",
-                                   output_name, ".xlsx"),
+                                   fileName, ".xlsx"),
                      overwrite = TRUE)
     }, "gsea" = {
         dt_workbook <- createWorkbook()
-        for(univariate_results_id in seq_along(univariate_results_list)){
-            ctrs_name <- names(univariate_results_list)[univariate_results_id]
+        for(univariate_results_id in seq_along(univariateResultsList)){
+            ctrs_name <- names(univariateResultsList)[univariate_results_id]
             addWorksheet(dt_workbook, sheetName = ctrs_name)
 
-            univariate_results <- univariate_results_list[[univariate_results_id]]
+            univariate_results <- univariateResultsList[[univariate_results_id]]
             univariate_results <- univariate_results[!is.na(univariate_results$logFC),]
 
             gene_list <- univariate_results$logFC[order(univariate_results$logFC, decreasing = TRUE)]
@@ -123,13 +142,13 @@ univariate_GO_test_results <- function(univariate_results_list, enrich_test,
                              maxGSSize = 800,
                              pvalueCutoff = 0.05,
                              verbose = TRUE,
-                             OrgDb = organism_gsea,
+                             OrgDb = organismGSEA,
                              pAdjustMethod = "BH", seed = TRUE)
             gse_results <- gse_res@result
             if(simplify){
                 simplified_go <- .simplify_go_vector(go_vector = gse_results$ID,
                                                      ontology = tolower(ontology),
-                                                     go_type = go_type)
+                                                     go_type = goType)
                 gse_results <- gse_results[gse_results$ID %in% simplified_go,]
             }
 
@@ -139,13 +158,28 @@ univariate_GO_test_results <- function(univariate_results_list, enrich_test,
         }
         saveWorkbook(dt_workbook,
                      file = paste0(outputDir, "Univariate_GSEA_", ontology, "_",
-                                   output_name , ".xlsx"),
+                                   fileName , ".xlsx"),
                      overwrite = TRUE)
     })
 }
 
+#'@title Univariate Comparison Plots
+#'@description Generates univariate overrepresentation analysis (ORA) and gene
+#'  set enrichment analysis (GSEA) results from a list univariate results.
+#'@param univariateResultsList A list of data frames with columns adj.P.Val and logFC and rownames the protein identifiers.
+#'@param maxGSSize Maximum GSSize for gsea analysis.
+#'@inheritParams univariate_comparison_plots
+#'@inheritParams export_results_excel
+#'@inheritParams simplify_contrast_summaries
+#'@inheritParams modulePPIanalysis
+#'@inheritParams univariate_GO_test_results
 #'@export
-univariate_comparison_plots <- function(object, univariateResultsList, contrast, ontology, outputDir = "./", maxGSSize = 800){
+#'@importFrom grDevices pdf dev.off
+univariate_comparison_plots <- function(object, univariateResultsList,
+                                        contrast, ontology, outputDir = "./",
+                                        organismORA = "hsapiens",
+                                        organismGSEA = "org.Hs.eg.db",
+                                        maxGSSize = 800){
     if(missing(contrast)){
         contrast_results_list <- contrastResults(object)
     } else{
@@ -159,7 +193,7 @@ univariate_comparison_plots <- function(object, univariateResultsList, contrast,
 
         print(go_overlap_venn(ctrsSummary = ctrs_results,
                               univariateResults = univariateResults,
-                              enrichTest = "ora"))
+                              enrichTest = "ora", organismORA = organismORA))
     }
     dev.off()
 
@@ -170,7 +204,8 @@ univariate_comparison_plots <- function(object, univariateResultsList, contrast,
 
         print(go_overlap_venn(ctrsSummary = ctrs_results,
                               univariateResults = univariateResults,
-                              enrichTest = "gsea", maxGSSize = maxGSSize))
+                              enrichTest = "gsea", maxGSSize = maxGSSize,
+                              organismGSEA = organismGSEA))
     }
     dev.off()
 
@@ -194,6 +229,9 @@ univariate_comparison_plots <- function(object, univariateResultsList, contrast,
     dev.off()
 }
 
+#'@title GO modules plots
+#'@description Generates GO modules plots to visualize the results.
+#'@inheritParams univariate_comparison_plots
 #' @export
 go_modules_plots <- function(object, univariateResultsList, contrast, outputDir = "./"){
 

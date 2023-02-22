@@ -4,6 +4,7 @@
 #' @param object A ProteoNetExp object
 #' @param clusterFun A character that indicates the clustering method
 #'   InfomapsIgraph, InfomapsWeb or Leiden or a list with
+#' @param funName A string that indicates the name of the function applied for the clustering
 #' @param ... Extra params used by the function given in clusterFun. See the See
 #'   Also section for more information.
 #' @author Jordi Rofes
@@ -17,6 +18,7 @@ setGeneric("setClustering", function(object, clusterFun, ...){
     standardGeneric("setClustering")
 })
 
+#'@rdname setClustering
 #' @importFrom igraph communities V
 setMethod("setClustering", signature = c("ProteoNetExp", "function"),
           function(object, clusterFun, ...){
@@ -40,6 +42,7 @@ setMethod("setClustering", signature = c("ProteoNetExp", "function"),
     object
 })
 
+#'@rdname setClustering
 setMethod("setClustering", signature = c("ProteoNetExp", "character"),
           function(object, clusterFun = c("Leiden",
                                           "InfomapsWeb",
@@ -54,6 +57,7 @@ setMethod("setClustering", signature = c("ProteoNetExp", "character"),
     setClustering(object, fun, ...)
 })
 
+#'@rdname setClustering
 setMethod("setClustering", signature = c("ProteoNetExp", "list"),
           function(object, clusterFun, funName = "Custom Clustering", ...){
     if (all(unlist(clusterFun) %in% names(V(object@PPIdb@PPIgraph)))){
@@ -100,13 +104,15 @@ setMethod("setClustering", signature = c("ProteoNetExp", "list"),
 #'@title Infomaps Website Clustering
 #'@description Calls the python package infomaps through reticulate and generates a clustering partition from a graph.
 #'@param graph An igraph object or a data.frame with an edgelist
+#'@inheritParams modulePPIanalysis
+#'@param num_trials Number of repetitions of the infomap clustering.
 #'@importFrom reticulate source_python
-infomaps_website_clustering <- function(graph, rand_seed = 123, num_trials = 100){
+infomaps_website_clustering <- function(graph, rand.seed = 123, num_trials = 100){
     source_python(system.file("python", "Python_Infomaps.py", package = "ProteoNet"))
     to_infomap <- .infomap_table(graph)
     infomap_input <- to_infomap$infomap_data
 
-    infomap_results <- calculate_infomap(infomap_input, rand_seed, num_trials)
+    infomap_results <- calculate_infomap(infomap_input, rand.seed, num_trials)
     cluster_communities <- .infomap_2_communities(infomap_results, to_infomap$dictionary)
     names(cluster_communities) <- paste0("CL", names(cluster_communities))
     return(cluster_communities)

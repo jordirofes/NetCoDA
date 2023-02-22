@@ -29,7 +29,7 @@ test_pheno <- read.csv(paste0(path.package("ProteoNet"), "/extdata/phenodata_exa
 
 test_proteoNetExp <- createProteoNetExp(assayData = prot_data, phenoData = test_pheno)
 test_proteoNetExp <- setPPIdb(test_proteoNetExp, PPIgraph = ppi_db,
-                              databaseInfo = "TestDB", keepUnmatched = TRUE)
+                              databaseInfo = "TestDB")
 
 test_proteoNetExp <- setClustering(test_proteoNetExp,
                                    clusterFun = "Leiden", resolution_parameter = 0.05)

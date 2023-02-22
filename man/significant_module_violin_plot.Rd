@@ -7,11 +7,7 @@
 significant_module_violin_plot(ctrsResults)
 }
 \arguments{
-\item{GO_analysis_data}{The GO module results object.}
-
-\item{adj.pvalue}{The adjusted p-value to report a test as significant.}
-
-\item{remove_go}{A boolean to remove non-significant results in the results.}
+\item{ctrsResults}{A contrast results object from a proteoNetExp}
 }
 \description{
 Creates a violin plot with the significant GO terms for each module.

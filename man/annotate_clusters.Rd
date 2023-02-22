@@ -9,7 +9,8 @@ enrichPPIclusters(
   object,
   enrichFun = "gProfiler2",
   organismDB = "hsapiens",
-  ont = if (enrichFun == "gProfiler2") .gProfiler_sources else .clusterProfiler_sources,
+  ontology = if (enrichFun == "gProfiler2") .gProfiler_sources else
+    .clusterProfiler_sources,
   pAdjustMethod = if (enrichFun == "gProfiler2") .gProfiler_pvalue_methods else
     p.adjust.methods,
   pValueCutoff = 0.05,
@@ -20,10 +21,13 @@ enrichPPIclusters(
 \arguments{
 \item{object}{A ProteoNetExp object}
 
-\item{organismDB}{Organism database to use for annotation. For gProfiler see
-\code{\link{gost}} and for clusterProfiler see \code{\link{AnnotationDb-objects}}.}
+\item{enrichFun}{Function to perform the overrepresentation analysis (ORA)
+test. One of gProfiler2 or clusterProfiler}
 
-\item{ont}{Ontology to perform the enrichment. Usually one of BP, CC or MF. Go
+\item{organismDB}{Organism database to use for annotation. For gProfiler see
+\code{\link{gost}} and for clusterProfiler see \code{\link{AnnotationDb-class}}.}
+
+\item{ontology}{Ontology to perform the enrichment. Usually one of BP, CC or MF. Go
 to the See Also for more available options.}
 
 \item{pAdjustMethod}{Method to correct for multiple testing. Go to the See
@@ -40,6 +44,6 @@ overrepresentation test. By default uses all network matched proteins}
 Functions for PPI cluster enrichment analysis
 }
 \seealso{
-For ontology sources, pAdjustMethods: for gProfiler see
+For more ontology sources and pAdjust Methods: for gProfiler see
 \code{\link{gost}} and for clusterProfiler see \code{\link{enrichGO}}.
 }

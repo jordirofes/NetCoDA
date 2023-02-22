@@ -2,19 +2,37 @@
 #### Fold-change distribution in modules ####
 #'@export
 #'@title GO module analysis tests
-#'@description Calculates significantly up and down-regulated modules and GO terms using a bootstrap test.
+#'@description Calculates significantly up and down-regulated modules and GO
+#'  terms using a bootstrap test.
 #'@inheritParams setPPIdb
-#'@param groupVariable A string with the name of group variable available in featureData or a
-#'@param contrasts A vector of linear contrasts similar to the ones given in the limma package. See examples
-#'@param test Test to detect coordinates changes either z.bootstrap or binomial
+#'@param groupVariable A string with the name of group variable available in
+#'  featureData or a
+#'@param contrasts A vector of linear contrasts similar to the ones given in the
+#'  limma package. See examples
+#'@param test Test to detect coordinated changes, either z.bootstrap or binomial
+#'@param pValueThreshold p-value threshold for the statistical test
 #'@param pAdjustMethod Type of p-value correction for GO term analysis tests.
 #'@param minProteins Minimum length of module to perform the tests.
-#'@param nrep Number of bootstrap samples to sample.
+#'@param nrep Number of bootstrap samples to sample. Increases statistical
+#'  p-value precision.
 #'@param rand.seed Random seed to ensure reproducible results
+#'@param fcCalcFun Function used to calculate log2 fold changes. One of linear
+#'  model, manual, mean and none. Linear model uses a linear model to calculate
+#'  fold-changes; manual calculates them directly by subtracting a subset of
+#'  samples from another; mean calculates the mean between a subset of samples,
+#'  useful when results are ratios between samples and none returns the data
+#'  without applying any transformation, useful when the data is already in
+#'  fold-change format.
+#'@param isDataLog2 Boolean that indicates if the protein data is in log2 format
+#'@param useGeometricMean Boolean that indicates if the user wants to calculate
+#'  mean fold-changes with the geometric or aritmetic mean.
+#'@param useAllProteins Boolean that indicates if all proteins from the
+#'  experiment will be used for the bootstrap Z test random permutations.
 #'@importFrom SummarizedExperiment colData assay
+#'@importFrom stats model.matrix
 modulePPIanalysis <- function(object, groupVariable, contrasts,
                               test = c("z.bootstrap", "binomial"),
-                              pValueThreshold =0.05, pAdjustMethod = "fdr",
+                              pValueThreshold = 0.05, pAdjustMethod = "fdr",
                               nrep = 19999, minProteins = 3, rand.seed = 123,
                               fcCalcFun = c("linear model", "manual", "mean", "none"),
                               isDataLog2 = TRUE, useGeometricMean = TRUE,
@@ -124,6 +142,7 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
                            rand.seed = rand.seed))
 }
 
+#'@importFrom stats p.adjust
 .calculate_tests <- function(test_data, full_ids_2_fc, test,
                             pAdjustMethod = "fdr", minProteins = 3,
                             nrep = 19999, rand.seed = 123){
@@ -191,6 +210,7 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
          regulated = ifelse(which.min(p_vals) == 1, "Down", "Up"))
 }
 
+#'@importFrom stats binom.test
 .significance_test_binomial <- function(test_fc, full_fc, test_length,
                                         minProteins, nrep, rand.seed){
     test_fc <- test_fc[!is.na(test_fc)]
@@ -211,6 +231,7 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
                 regulated = binomial_direction))
 }
 
+#'@importFrom stats sd
 .significance_statistic <- function(values){
     mean(values)/sd(values)
 }
@@ -274,6 +295,7 @@ fold_change_calc <- function(data, model_matrix, contrs, geometric_mean = TRUE,
     }
     if(!any(colnames(model_matrix) == contrs)){stop("Contrasts must match a group variable name")}
     sample_ids <- model_matrix[,colnames(model_matrix) == contrs] == 1
-
-    apply(data[sample_ids], 1, mean)
+    mean_res <- as.data.frame(apply(data[sample_ids], 1, mean))
+    colnames(mean_res) <- contrs
+    mean_res
 }

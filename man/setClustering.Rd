@@ -2,9 +2,22 @@
 % Please edit documentation in R/clustering_funs.R
 \name{setClustering}
 \alias{setClustering}
+\alias{setClustering,ProteoNetExp,function-method}
+\alias{setClustering,ProteoNetExp,character-method}
+\alias{setClustering,ProteoNetExp,list-method}
 \title{Set a clustering method}
 \usage{
 setClustering(object, clusterFun, ...)
+
+\S4method{setClustering}{ProteoNetExp,`function`}(object, clusterFun, ...)
+
+\S4method{setClustering}{ProteoNetExp,character}(
+  object,
+  clusterFun = c("Leiden", "InfomapsWeb", "InfomapsIgraph"),
+  ...
+)
+
+\S4method{setClustering}{ProteoNetExp,list}(object, clusterFun, funName = "Custom Clustering", ...)
 }
 \arguments{
 \item{object}{A ProteoNetExp object}
@@ -14,6 +27,8 @@ InfomapsIgraph, InfomapsWeb or Leiden or a list with}
 
 \item{...}{Extra params used by the function given in clusterFun. See the See
 Also section for more information.}
+
+\item{funName}{A string that indicates the name of the function applied for the clustering}
 }
 \description{
 Applies a clustering algorithm function to the PPIdb-PPIgraph Adds a clustering list to the ProteoNetExp-PPI

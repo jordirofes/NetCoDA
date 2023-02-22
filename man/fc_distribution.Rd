@@ -11,12 +11,12 @@ fc_distribution(
 )
 }
 \arguments{
+\item{ctrsResults}{A contrast results object from a proteoNetExp}
+
 \item{univariateResults}{A data frame with rownames as the data identifiers (uniprots),
-a column with name log2FC with the log2 fold-changes and a column with name}
+a column with name log2FC with the log2 fold-changes and rownames with protein identifiers.}
 
 \item{test_plot}{The fold-change distribution of which data will be plotted.}
-
-\item{GO_analysis_data}{The GO module results object.}
 }
 \description{
 Creates a fold-change distribution plot with the PPI module analysis results and univariate results.

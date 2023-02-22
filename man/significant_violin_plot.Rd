@@ -5,19 +5,15 @@
 \title{GO module results violin plot
 Creates a violin plot with the significant GO terms.}
 \usage{
-significant_violin_plot(ctrsResults, univariateResults, p.val.threshold = 0.05)
+significant_violin_plot(ctrsResults, univariateResults, adj.p.value = 0.05)
 }
 \arguments{
-\item{GO_analysis_data}{The GO module results object.}
+\item{ctrsResults}{A contrast results object from a proteoNetExp}
 
-\item{sig_test_threshold}{The percentage of tests that should be significant to report.}
+\item{univariateResults}{A data frame with rownames as the data identifiers (uniprots),
+a column with name log2FC with the log2 fold-changes and rownames with protein identifiers.}
 
-\item{sig_test}{A vector that indicates the tests where the threshold will be applied.
-One or many of: \code{GO_module}, \code{module} and \code{GO_network}.}
-
-\item{adj.pvalue}{The adjusted p-value to report a test as significant.}
-
-\item{remove_go}{A boolean to remove non-significant results in the results.}
+\item{adj.p.value}{p-value threshold for significance filtering of GO}
 }
 \description{
 GO module results violin plot

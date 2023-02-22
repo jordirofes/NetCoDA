@@ -1,9 +1,9 @@
 #'@export
 #'@title GO module results distribution plot
 #'@description Creates a fold-change distribution plot with the PPI module analysis results and univariate results.
-#'@param GO_analysis_data The GO module results object.
+#'@param ctrsResults A contrast results object from a proteoNetExp
 #'@param univariateResults A data frame with rownames as the data identifiers (uniprots),
-#'a column with name log2FC with the log2 fold-changes and a column with name
+#'a column with name log2FC with the log2 fold-changes and rownames with protein identifiers.
 #'@param test_plot The fold-change distribution of which data will be plotted.
 #'@importFrom ggplot2 ggplot geom_boxplot theme_minimal ggtitle ylab xlab theme
 fc_distribution <- function(ctrsResults, univariateResults,
@@ -53,12 +53,12 @@ fc_distribution <- function(ctrsResults, univariateResults,
 }
 
 #'@export
-#'@title GO module results distribution plot
-#'@description Creates a fold-change distribution plot with the PPI module analysis results and univariate results.
-#'@param GO_analysis_data The GO module results object.
-#'@param univariateResults A data frame with rownames as the data identifiers (uniprots),
-#'a column with name log2FC with the log2 fold-changes and a column with name
-#'@param test_plot The fold-change distribution of which data will be plotted.
+#'@title Uniprot univariate/PPI overlap
+#'@description Creates an overlap ggvenn plot with the PPI module analysis results and univariate results.
+#'@param ctrsSummary A contrast summary data frame from a proteoNetExp object
+#'@param univariateResults A data frame with a column with named log2FC with the
+#'  log2 fold-changes, adj.P.Val with the p-values and rownames as the data
+#'  identifiers (uniprots). The object follows the limma results format.
 #'@importFrom ggplot2 ggtitle theme
 #'@importFrom VennDiagram draw.pairwise.venn
 #'@importFrom ggpubr as_ggplot
@@ -85,13 +85,12 @@ uniprot_overlap_venn <- function(ctrsSummary, univariateResults){
 #'@export
 #'@title GO module results distribution plot
 #'@description Creates a fold-change distribution plot with the PPI module analysis results and univariate results.
-#'@param GO_analysis_data The GO module results object.
-#'@param univariateResults A data frame with rownames as the data identifiers (uniprots),
-#'a column with name log2FC with the log2 fold-changes and a column with name
-#'@param test_plot The fold-change distribution of which data will be plotted.
+#'@inheritParams uniprot_overlap_venn
+#'@inheritParams univariate_GO_test_results
+#'@inheritParams univariate_comparison_plots
 #'@importFrom gprofiler2 gost
 #'@importFrom clusterProfiler gseGO
-#'@importFrom ggplot2 ggtitle theme
+#'@importFrom ggplot2 ggtitle theme element_text
 #'@importFrom VennDiagram draw.pairwise.venn
 #'@importFrom ggpubr as_ggplot
 go_overlap_venn <- function(ctrsSummary, univariateResults, enrichTest,

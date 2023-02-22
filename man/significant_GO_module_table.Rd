@@ -8,12 +8,6 @@ significant_GO_module_table(GO_analysis_data)
 }
 \arguments{
 \item{GO_analysis_data}{The GO module results object.}
-
-\item{sig_test_threshold}{The percentage of tests that should be significant to report.}
-
-\item{adj.pvalue}{The adjusted p-value to report a test as significant.}
-
-\item{remove_go}{A boolean to remove non-significant results in the results.}
 }
 \description{
 Creates a html table with the fold-change of the modules, go_modules and

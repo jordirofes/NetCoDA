@@ -2,21 +2,24 @@
 #'@title Functions for PPI cluster enrichment analysis
 #'@inheritParams setPPIdb
 #'@param organismDB Organism database to use for annotation. For gProfiler see
-#'  \code{\link{gost}} and for clusterProfiler see \code{\link{AnnotationDb-objects}}.
+#'  \code{\link{gost}} and for clusterProfiler see \code{\link{AnnotationDb-class}}.
 #'@param universe Background list of identifiers to perform the
 #'  overrepresentation test. By default uses all network matched proteins
 #'@param pValueCutoff p-value cutoff.
-#'@param ont Ontology to perform the enrichment. Usually one of BP, CC or MF. Go
+#'@param enrichFun Function to perform the overrepresentation analysis (ORA)
+#'  test. One of gProfiler2 or clusterProfiler
+#'@param ontology Ontology to perform the enrichment. Usually one of BP, CC or MF. Go
 #'  to the See Also for more available options.
 #'@param pAdjustMethod Method to correct for multiple testing. Go to the See
 #'  Also section for more available correction methods.
 #'@param ... Other params available in enrichGO or gost.
-#'@seealso For ontology sources, pAdjustMethods: for gProfiler see
+#'@seealso For more ontology sources and pAdjust Methods: for gProfiler see
 #'  \code{\link{gost}} and for clusterProfiler see \code{\link{enrichGO}}.
 #'@export
+#'@importFrom stats p.adjust.methods
 enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
                         organismDB = "hsapiens",
-                        ont = if(enrichFun == "gProfiler2").gProfiler_sources else .clusterProfiler_sources,
+                        ontology = if(enrichFun == "gProfiler2").gProfiler_sources else .clusterProfiler_sources,
                         pAdjustMethod = if(enrichFun == "gProfiler2") .gProfiler_pvalue_methods else p.adjust.methods,
                         pValueCutoff = 0.05, universe, ...){
     enrichFun <- match.arg(enrichFun, choices = c("gProfiler2", "clusterProfiler"))
@@ -25,10 +28,10 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     # allow_multiple <- switch(enrichFun,
     #                          "clusterProfiler" = FALSE,
     #                          "gProfiler2" = TRUE)
-    ont <- match.arg(ont)
+    ontology <- match.arg(ontology)
     if(enrichFun == "clusterProfiler"){
         if(!is(organismDB, "OrgDb")){
-            if(!require(organismDB) | !grepl(pattern = ".db$", organismDB)){
+            if(!any(rownames(installed.packages()) == organismDB) | !grepl(pattern = ".db$", organismDB)){
                 stop("Given organism database is not installed or incorrect")
             }
         }
@@ -43,7 +46,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     object@enrichData <- do.call(enrichFun,
         args = list(cluster_communities = cluster_communities,
                     organismDB = organismDB,
-                    ont = ont,
+                    ontology = ontology,
                     pAdjustMethod = pAdjustMethod,
                     pValueCutoff = pValueCutoff,
                     ...))
@@ -62,7 +65,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
 #'@importFrom clusterProfiler enrichGO
 .annotate_clusterProfiler <- function(cluster_communities, organismDB = "org.Hs.eg.db",
                                     universe, qvalueCutoff = 0.05,
-                                    pValueCutoff = 0.05, ont = "BP",
+                                    pValueCutoff = 0.05, ontology = "BP",
                                     pAdjustMethod = "fdr",
                                     keyType = "UNIPROT", ...){
     if(missing(universe)){
@@ -72,7 +75,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
         message(cluster_unis_id)
         cluster_unis <- cluster_communities[[cluster_unis_id]]
         do.call("enrichGO", list(gene = cluster_unis, universe = universe,
-                                OrgDb = organismDB, ont = ont,
+                                OrgDb = organismDB, ontology = ontology,
                                 pAdjustMethod = pAdjustMethod, readable = TRUE,
                                 pvalueCutoff = pValueCutoff, keyType = keyType,
                                 qvalueCutoff = qvalueCutoff, ... = ...))
@@ -85,7 +88,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     })
 
     enriched_terms <- enriched_terms[!no_found]
-    enriched_terms <- .merge_annotations_full(enriched_terms, ont = ont)
+    enriched_terms <- .merge_annotations_full(enriched_terms, ontology = ontology)
 
     message(nrow(enriched_terms$enrichResults), "enriched terms found.")
 
@@ -94,14 +97,14 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
 }
 
 #'@importFrom clusterProfiler merge_result
-.merge_annotations_full <- function(cluster_annotation, ont){
+.merge_annotations_full <- function(cluster_annotation, ontology){
     merged_annotations <- merge_result(cluster_annotation)@compareClusterResult
 
     # Data frame renaming for standardization purposes
     if("ONTOLOGY" %in% names(merged_annotations)){
         names(merged_annotations)[colnames(merged_annotations) == "ONTOLOGY"] <- "termSource"
     } else{
-        merged_annotations$termSource <- ont
+        merged_annotations$termSource <- ontology
     }
     names(merged_annotations)[colnames(merged_annotations) == "query"] <- "moduleID"
     names(merged_annotations)[colnames(merged_annotations) == "ID"] <- "termID"
@@ -139,7 +142,7 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
 #' @seealso \link{enrichPPIclusters} for the user-friendly implementation
 #'@importFrom gprofiler2 gost gconvert
 .annotate_gProfiler <- function(cluster_communities, organismDB = "hsapiens",
-                                universe, pValueCutoff = 0.05, ont = "GO:BP",
+                                universe, pValueCutoff = 0.05, ontology = "GO:BP",
                                 pAdjustMethod = "g_SCS", ...){
     if(missing(universe)){
         cluster_communities_2_ensg <- lapply(cluster_communities,
@@ -153,16 +156,16 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
         universe_2_ensg <- gconvert(universe, organism = organismDB)
     }
 
-    ont <- toupper(ont)
-    ont_go <- ont %in% c("BP", "CC", "MF")
-    if(any(ont_go) & !any(grepl("GO:", x = ont))){
-        ont[ont_go] <- paste0("GO:", ont[ont_go])
+    ontology <- toupper(ontology)
+    ont_go <- ontology %in% c("BP", "CC", "MF")
+    if(any(ont_go) & !any(grepl("GO:", x = ontology))){
+        ontology[ont_go] <- paste0("GO:", ontology[ont_go])
     }
     gprofiler_results <- do.call("gost",list(
         query = lapply(cluster_communities_2_ensg, function(clu){clu$target}),
         user_threshold = pValueCutoff, organism = organismDB,
         correction_method = pAdjustMethod, custom_bg = universe_2_ensg$target,
-        sources = ont, evcodes = TRUE, ...))
+        sources = ontology, evcodes = TRUE, ...))
     unique_go <- unique(gprofiler_results$result$term_id)
 
     go_2_ensg <- gconvert(unique_go, organism = "hsapiens", target = "ENSG")
@@ -200,6 +203,6 @@ enrichPPIclusters <- function(object, enrichFun = "gProfiler2",
     message(nrow(gprofiler_results), " enriched terms found.")
 
     new("enrichData", enrichResults = gprofiler_results, geneSets = geneSets,
-        universe = unlist(cluster_communities), enrichSources = ont,
+        universe = unlist(cluster_communities), enrichSources = ontology,
         enrichInfo = "gProfiler2")
 }
