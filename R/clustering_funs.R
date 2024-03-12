@@ -74,30 +74,35 @@ setMethod("setClustering", signature = c("ProteoNetExp", "list"),
 })
 
 #'@importFrom igraph as_edgelist
-.infomap_table <- function(graph){
+.infomap_table <- function(graph, weights = 1){
     if(is(graph, class2 = "igraph")){
         graph <- as.data.frame(as_edgelist(graph))
     }
     colnames(graph) <- c("prot1", "prot2")
     uni_unique <- unique(c(graph$prot1, graph$prot2))
-    uni_list <- 1:length(uni_unique)
+    uni_list <- seq_along(uni_unique)
     names(uni_list) <- uni_unique
 
     list("infomap_data" = data.frame(protein1 = uni_list[graph$prot1],
-                                     protein2 = uni_list[graph$prot2]),
+                                     protein2 = uni_list[graph$prot2],
+                                     weight = weights),
          "dictionary" = uni_list)
 }
 
 .infomap_2_communities <- function(clu_object, dictionary){
     clu_object <- do.call(rbind, clu_object)
-    clustered_prots <-  sapply(clu_object[,1], function(idx){
-                                   names(dictionary)[dictionary == idx]
+
+    membership_vect <- clu_object[,2]
+
+    names(membership_vect) <- sapply(clu_object[,1], function(idx){
+        names(dictionary)[dictionary == idx]
     })
-    cluster_info_web <- lapply(unique(clu_object[,2]), function(x){
-        clustered_prots[clu_object[,2] == x]
-    })
-    names(cluster_info_web) <- seq_along(cluster_info_web)
-    cluster_info_web
+    membership_vect
+    # cluster_info_web <- lapply(unique(clu_object[,2]), function(x){
+    #     clustered_prots[clu_object[,2] == x]
+    # })
+    # names(cluster_info_web) <- seq_along(cluster_info_web)
+    # cluster_info_web
 }
 
 #'@export
@@ -107,13 +112,14 @@ setMethod("setClustering", signature = c("ProteoNetExp", "list"),
 #'@inheritParams modulePPIanalysis
 #'@param num_trials Number of repetitions of the infomap clustering.
 #'@importFrom reticulate source_python
-infomaps_website_clustering <- function(graph, rand.seed = 123, num_trials = 100){
+#'@importFrom igraph create.communities V
+infomaps_website_clustering <- function(graph, weights = 1,
+                                        rand.seed = 123, num_trials = 100){
     source_python(system.file("python", "Python_Infomaps.py", package = "ProteoNet"))
-    to_infomap <- .infomap_table(graph)
+    to_infomap <- .infomap_table(graph, weights)
     infomap_input <- to_infomap$infomap_data
 
     infomap_results <- calculate_infomap(infomap_input, rand.seed, num_trials)
     cluster_communities <- .infomap_2_communities(infomap_results, to_infomap$dictionary)
-    names(cluster_communities) <- paste0("CL", names(cluster_communities))
-    return(cluster_communities)
+    create.communities(graph, cluster_communities[names(V(graph))])
 }

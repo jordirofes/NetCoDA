@@ -4,7 +4,12 @@
 \alias{infomaps_website_clustering}
 \title{Infomaps Website Clustering}
 \usage{
-infomaps_website_clustering(graph, rand.seed = 123, num_trials = 100)
+infomaps_website_clustering(
+  graph,
+  weights = 1,
+  rand.seed = 123,
+  num_trials = 100
+)
 }
 \arguments{
 \item{graph}{An igraph object or a data.frame with an edgelist}
