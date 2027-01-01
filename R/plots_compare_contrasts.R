@@ -66,7 +66,7 @@
 #'@description Creates lollipop plots that compare the mean fold-change between 2 contrasts
 #'@inheritParams export_results_excel
 #'@param contrastList A list of length 2 vectors with the contrast to compare.
-#'  These names must match the names of the contrasts in the ProteoNetExp
+#'  These names must match the names of the contrasts in the NetCoDAExp
 #'@param combinePDF A boolean that indicates if the resulting plots will be combine into a single pdf file.
 #'@param dtColors A string vector of length 2 with the colors of the lollipops of each contrast.
 #'@export

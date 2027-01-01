@@ -41,25 +41,27 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
     test <- switch(test,
                     "z.bootstrap" = ".significance_test_z",
                     "binomial" = ".significance_test_binomial")
+    if(fcCalcFun != "none"){
+        if(length(groupVariable) == 1 && (is.numeric(groupVariable) || is.character(groupVariable) &&
+                                          groupVariable %in% colnames(colData(object@experimentalData)))){
+            pheno_data <- colData(object@experimentalData)
+            pheno_data[[groupVariable]] <- as.factor(pheno_data[[groupVariable]])
+            group_variable <- pheno_data[[groupVariable]]
+        } else if(length(groupVariable) == ncol(object@experimentalData) && is.character(groupVariable)){
+            group_variable <- as.factor(groupVariable)
+            colData(object@experimentalData)$groupVariable <- group_variable
+        } else{stop("groupVariable must be a character/numeric indicating the",
+                    "group column in the feature data or a character with the each sample group.")}
 
-    if(length(groupVariable) == 1 && (is.numeric(groupVariable) || is.character(groupVariable) &&
-                                      groupVariable %in% colnames(colData(object@experimentalData)))){
-        pheno_data <- colData(object@experimentalData)
-        pheno_data[[groupVariable]] <- as.factor(pheno_data[[groupVariable]])
-        group_variable <- pheno_data[[groupVariable]]
-    } else if(length(groupVariable) == ncol(object@experimentalData) && is.character(groupVariable)){
-        group_variable <- as.factor(groupVariable)
-        colData(object@experimentalData)$groupVariable <- group_variable
-    } else{stop("groupVariable must be a character/numeric indicating the",
-                "group column in the feature data or a character with the each sample group.")}
-
-    model_matrix <- model.matrix(~ group_variable + 0)
-    colnames(model_matrix) <- levels(group_variable)
-
+        model_matrix <- model.matrix(~ group_variable + 0)
+        colnames(model_matrix) <- levels(group_variable)
+    }
     contrasts <- gsub(pattern = " ", replacement = "", contrasts)
 
     experimental_data <- assay(object@experimentalData)
     rownames(experimental_data) <-  rowData(object@experimentalData)$proteinIDs
+
+    row_data <- rowData(object@experimentalData)
 
     if(!useAllProteins){
         keep <- rowData(object@experimentalData)$keep
@@ -71,7 +73,7 @@ modulePPIanalysis <- function(object, groupVariable, contrasts,
 
     fcCalcFun <- match.arg(fcCalcFun)
     if(fcCalcFun == "none"){
-        fc_fun_params <- list()
+        fc_fun_params <- list(row_data = row_data)
     } else{
         fc_fun_params<- list(geometric_mean = useGeometricMean,
                              log2_dt = isDataLog2, model_matrix = model_matrix)
@@ -282,9 +284,14 @@ fold_change_calc <- function(data, model_matrix, contrs, geometric_mean = TRUE,
     as.data.frame(data_fit$coefficients)
 }
 
-.none_fun <- function(data, contrs){
-    if(!any(colnames(data) == contrs)){stop("Contrast must match data column names")}
-    data[contrast]
+.none_fun <- function(data, row_data, contrs){
+    if(all(colnames(data) %in% contrs)){
+        return(data[contrs])
+    } else if(any(colnames(row_data) %in% contrs)){
+        return(row_data[contrs])
+    } else{
+        stop("Contrast must match data column names")
+    }
 }
 
 .mean_fun <- function(data, model_matrix, contrs, log2_dt, geometric_mean){

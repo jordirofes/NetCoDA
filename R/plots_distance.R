@@ -30,7 +30,6 @@ calc_fc_distance_plot <- function(object, groupVariable, contrasts, max_dist = 7
                                   distance_score = c("fold change", "correlation", "equal sign"),
                                   fcCalcFun = c("linear model", "manual", "mean", "none"),
                                   useGeometricMean = TRUE, isDataLog2 = TRUE){
-
     distance_score <- match.arg(distance_score)
 
     prot_graph <- PPIgraph(object)
@@ -42,7 +41,7 @@ calc_fc_distance_plot <- function(object, groupVariable, contrasts, max_dist = 7
         contrasts <- gsub(pattern = " ", replacement = "", contrasts)
 
         if(fcCalcFun == "none"){
-            fcCalcFun_params <- list(data = prot_dt, contrs = contrasts)
+            fcCalcFun_params <- list(data = prot_dt, contrs = contrasts, row_data = rowData(object))
         } else{
             group_variable <- as.factor(colData(experimentalData(object))[[groupVariable]])
 
@@ -65,7 +64,7 @@ calc_fc_distance_plot <- function(object, groupVariable, contrasts, max_dist = 7
 
     } else if(distance_score == "correlation"){
         if(missing(groupVariable) | groupVariable == "All"){
-            conntrasts <- "All Samples"
+            contrasts <- "All Samples"
             data_fc <- prot_dt
         } else{
             group_variable <- as.factor(colData(experimentalData(object))[[groupVariable]])
@@ -154,7 +153,7 @@ calc_fc_distance_plot <- function(object, groupVariable, contrasts, max_dist = 7
                                              score = "correlation")
                 std_dist <- rbind(fc_dt, std_dist)
             }
-            std_dist
+            return(std_dist)
         },
         "equal sign" = {
             fc_mean_dist <- lapply(seq_along(data_fc), function(comp){
@@ -388,9 +387,14 @@ calc_fc_distance_plot <- function(object, groupVariable, contrasts, max_dist = 7
 #'@importFrom igraph get.vertex.attribute set.vertex.attribute
 #'@importFrom ggplot2 ggplot geom_point geom_boxplot theme_minimal
 #'@export
-cluster_score <- function(object, score_fun = "mean distance", nrep = 5000){
+cluster_score <- function(object, score_fun = "mean distance", nrep = 5000,
+                          test_type = c("two.tailed", "left-tailed", "right-tailed"), min_length = 3){
+    test_type <- match.arg(test_type)
+
     ppi_graph <- PPIgraph(object)
     ppi_communities <- PPIcommunities(object)
+    ppi_communities <- ppi_communities[sapply(ppi_communities, length) >= min_length]
+
     if(!is.function(score_fun)){
         score_fun <- match.arg(score_fun)
         score_fun <- switch(score_fun, "mean distance" = .mean_distance_score,
@@ -414,10 +418,31 @@ cluster_score <- function(object, score_fun = "mean distance", nrep = 5000){
     })
     random_score <- do.call(rbind, random_score)
 
-    ggplot() +
+    score_plot_dt <- ggplot() +
         geom_point(data = observed_score, aes(x = ClusterID, y = ClusterScore, color = Type)) +
         geom_boxplot(data = random_score, aes(x = ClusterID, y = ClusterScore, color = Type)) +
         theme_minimal()
+    merged_dt <- rbind(random_score, observed_score)
+
+    clu_pvals <- lapply(observed_score$ClusterID, function(clu_id){
+        obs_score <- observed_score$ClusterScore[observed_score$ClusterID == clu_id]
+        rand_score <- random_score$ClusterScore[random_score$ClusterID == clu_id]
+        n_suc <- obs_score <= rand_score
+        p_vals <- c(sum(n_suc)/length(n_suc), sum(!n_suc)/length(n_suc))
+
+        p_vals <- switch(test_type, "two.tailed" = {
+            min(p_vals)*2
+        }, "left-tailed" = {
+            p_vals[2]
+        }, "right-tailed"= {
+            p_vals[1]
+        })
+        data.frame("Cluster_ID" = clu_id, "p.value" = p_vals)
+    })
+    clu_pvals <- do.call(rbind, clu_pvals)
+    clu_pvals$adj.p.value <- p.adjust(clu_pvals$p.value, method = "fdr")
+
+    list("Plot_Results" = score_plot_dt, "p.values" = clu_pvals)
 }
 
 #'@importFrom igraph distances

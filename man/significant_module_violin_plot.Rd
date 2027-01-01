@@ -7,7 +7,7 @@
 significant_module_violin_plot(ctrsResults)
 }
 \arguments{
-\item{ctrsResults}{A contrast results object from a proteoNetExp}
+\item{ctrsResults}{A contrast results object from a NetCoDAExp}
 }
 \description{
 Creates a violin plot with the significant GO terms for each module.

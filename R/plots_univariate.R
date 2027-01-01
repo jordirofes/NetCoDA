@@ -1,7 +1,7 @@
 #'@export
 #'@title GO module results distribution plot
 #'@description Creates a fold-change distribution plot with the PPI module analysis results and univariate results.
-#'@param ctrsResults A contrast results object from a proteoNetExp
+#'@param ctrsResults A contrast results object from a NetCoDAExp
 #'@param univariateResults A data frame with rownames as the data identifiers (uniprots),
 #'a column with name log2FC with the log2 fold-changes and rownames with protein identifiers.
 #'@param test_plot The fold-change distribution of which data will be plotted.
@@ -55,7 +55,7 @@ fc_distribution <- function(ctrsResults, univariateResults,
 #'@export
 #'@title Uniprot univariate/PPI overlap
 #'@description Creates an overlap ggvenn plot with the PPI module analysis results and univariate results.
-#'@param ctrsSummary A contrast summary data frame from a proteoNetExp object
+#'@param ctrsSummary A contrast summary data frame from a NetCoDAExp object
 #'@param univariateResults A data frame with a column with named log2FC with the
 #'  log2 fold-changes, adj.P.Val with the p-values and rownames as the data
 #'  identifiers (uniprots). The object follows the limma results format.

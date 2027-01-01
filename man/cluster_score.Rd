@@ -4,10 +4,16 @@
 \alias{cluster_score}
 \title{Cluster score plot}
 \usage{
-cluster_score(object, score_fun = "mean distance", nrep = 5000)
+cluster_score(
+  object,
+  score_fun = "mean distance",
+  nrep = 5000,
+  test_type = c("two.tailed", "left-tailed", "right-tailed"),
+  min_length = 3
+)
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{score_fun}{A function to be calculated for each cluster that returns a score.}
 

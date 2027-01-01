@@ -7,7 +7,7 @@
 filter_contrast_summaries(object, sigExpression, contrast)
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{sigExpression}{A logical expression using some/all variable names
 Module, Term and/or ModuleTerm. See the examples.}

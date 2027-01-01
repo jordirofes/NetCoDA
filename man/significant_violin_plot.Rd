@@ -8,7 +8,7 @@ Creates a violin plot with the significant GO terms.}
 significant_violin_plot(ctrsResults, univariateResults, adj.p.value = 0.05)
 }
 \arguments{
-\item{ctrsResults}{A contrast results object from a proteoNetExp}
+\item{ctrsResults}{A contrast results object from a NetCoDAExp}
 
 \item{univariateResults}{A data frame with rownames as the data identifiers (uniprots),
 a column with name log2FC with the log2 fold-changes and rownames with protein identifiers.}

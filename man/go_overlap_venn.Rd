@@ -15,7 +15,7 @@ go_overlap_venn(
 )
 }
 \arguments{
-\item{ctrsSummary}{A contrast summary data frame from a proteoNetExp object}
+\item{ctrsSummary}{A contrast summary data frame from a NetCoDAExp object}
 
 \item{univariateResults}{A data frame with a column with named log2FC with the
 log2 fold-changes, adj.P.Val with the p-values and rownames as the data

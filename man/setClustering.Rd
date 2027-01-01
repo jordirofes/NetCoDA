@@ -2,28 +2,29 @@
 % Please edit documentation in R/clustering_funs.R
 \name{setClustering}
 \alias{setClustering}
-\alias{setClustering,ProteoNetExp,function-method}
-\alias{setClustering,ProteoNetExp,character-method}
-\alias{setClustering,ProteoNetExp,list-method}
+\alias{setClustering,NetCoDAExp,function-method}
+\alias{setClustering,NetCoDAExp,character-method}
+\alias{setClustering,NetCoDAExp,list-method}
 \title{Set a clustering method}
 \usage{
 setClustering(object, clusterFun, ...)
 
-\S4method{setClustering}{ProteoNetExp,`function`}(object, clusterFun, ...)
+\S4method{setClustering}{NetCoDAExp,function}(object, clusterFun, ...)
 
-\S4method{setClustering}{ProteoNetExp,character}(
+\S4method{setClustering}{NetCoDAExp,character}(
   object,
   clusterFun = c("Leiden", "InfomapsWeb", "InfomapsIgraph"),
   ...
 )
 
-\S4method{setClustering}{ProteoNetExp,list}(object, clusterFun, funName = "Custom Clustering", ...)
+\S4method{setClustering}{NetCoDAExp,list}(object, clusterFun, funName = "Custom Clustering", ...)
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
-\item{clusterFun}{A character that indicates the clustering method
-InfomapsIgraph, InfomapsWeb or Leiden or a list with}
+\item{clusterFun}{A character that indicates the clustering method InfomapsIgraph, InfomapsWeb or Leiden;
+a function with a graph argument to apply the clustering to the network; or a named list with the clustering
+information where all ids match a vertex ID of the network.}
 
 \item{...}{Extra params used by the function given in clusterFun. See the See
 Also section for more information.}
@@ -31,7 +32,7 @@ Also section for more information.}
 \item{funName}{A string that indicates the name of the function applied for the clustering}
 }
 \description{
-Applies a clustering algorithm function to the PPIdb-PPIgraph Adds a clustering list to the ProteoNetExp-PPI
+Applies a clustering algorithm function to the PPIdb-PPIgraph Adds a clustering list to the NetCoDAExp-PPI
 }
 \seealso{
 See the documentation for the different clustering functions already

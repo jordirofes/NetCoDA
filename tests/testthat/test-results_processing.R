@@ -7,10 +7,10 @@ test_that("GO Simplification works", {
         "GO:0015986","GO:0042776","GO:0009205","GO:0009141","GO:0009199",
         "GO:0046034","GO:0009144","GO:0006164","GO:0009152","GO:0009165",
         "GO:0072522","GO:0046390","GO:0009260","GO:1901293")
-    test_1_simp <- ProteoNet:::simplify_go_vector(test_1, ontology = "bp",
+    test_1_simp <- NetCoDA:::simplify_go_vector(test_1, ontology = "bp",
                                                   go_type = "in",
                                                   go_network = go_network)
-    test_2_amp <- ProteoNet:::simplify_go_vector(test_2, ontology = "bp",
+    test_2_amp <- NetCoDA:::simplify_go_vector(test_2, ontology = "bp",
                                                  go_type = "out")
     expect_equal(test_1_simp, "GO:0000245")
     expect_equal(test_2_amp, c("GO:0006091","GO:0009141","GO:0046034",

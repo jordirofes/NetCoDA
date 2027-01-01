@@ -2,7 +2,7 @@
 % Please edit documentation in R/results_export.R
 \name{export_results_excel}
 \alias{export_results_excel}
-\alias{export_results_excel,ProteoNetExp-method}
+\alias{export_results_excel,NetCoDAExp-method}
 \alias{export_results_excel,list-method}
 \title{Export module PPI analysis results}
 \usage{
@@ -15,7 +15,7 @@ export_results_excel(
   col_sig = 6:8
 )
 
-\S4method{export_results_excel}{ProteoNetExp}(
+\S4method{export_results_excel}{NetCoDAExp}(
   object,
   outputDir = "./",
   fileName = "PPI_Results",
@@ -33,7 +33,7 @@ export_results_excel(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{outputDir}{The the output dir were the file will be saved (must end with '/')}
 

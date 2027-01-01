@@ -1,9 +1,10 @@
 #' @title Set a clustering method
-#' @description Applies a clustering algorithm function to the PPIdb-PPIgraph Adds a clustering list to the ProteoNetExp-PPI
+#' @description Applies a clustering algorithm function to the PPIdb-PPIgraph Adds a clustering list to the NetCoDAExp-PPI
 #'
-#' @param object A ProteoNetExp object
-#' @param clusterFun A character that indicates the clustering method
-#'   InfomapsIgraph, InfomapsWeb or Leiden or a list with
+#' @param object A NetCoDAExp object
+#' @param clusterFun A character that indicates the clustering method InfomapsIgraph, InfomapsWeb or Leiden;
+#'   a function with a graph argument to apply the clustering to the network; or a named list with the clustering
+#'   information where all ids match a vertex ID of the network.
 #' @param funName A string that indicates the name of the function applied for the clustering
 #' @param ... Extra params used by the function given in clusterFun. See the See
 #'   Also section for more information.
@@ -20,7 +21,7 @@ setGeneric("setClustering", function(object, clusterFun, ...){
 
 #'@rdname setClustering
 #' @importFrom igraph communities V
-setMethod("setClustering", signature = c("ProteoNetExp", "function"),
+setMethod("setClustering", signature = c("NetCoDAExp", "function"),
           function(object, clusterFun, ...){
     cluster_dt <- do.call(clusterFun,
                           args = list(graph = object@PPIdb@PPIgraph, ...))
@@ -43,7 +44,7 @@ setMethod("setClustering", signature = c("ProteoNetExp", "function"),
 })
 
 #'@rdname setClustering
-setMethod("setClustering", signature = c("ProteoNetExp", "character"),
+setMethod("setClustering", signature = c("NetCoDAExp", "character"),
           function(object, clusterFun = c("Leiden",
                                           "InfomapsWeb",
                                           "InfomapsIgraph"), ...){
@@ -58,7 +59,7 @@ setMethod("setClustering", signature = c("ProteoNetExp", "character"),
 })
 
 #'@rdname setClustering
-setMethod("setClustering", signature = c("ProteoNetExp", "list"),
+setMethod("setClustering", signature = c("NetCoDAExp", "list"),
           function(object, clusterFun, funName = "Custom Clustering", ...){
     if (all(unlist(clusterFun) %in% names(V(object@PPIdb@PPIgraph)))){
         if(is.null(names(clusterFun))){
@@ -115,7 +116,7 @@ setMethod("setClustering", signature = c("ProteoNetExp", "list"),
 #'@importFrom igraph create.communities V
 infomaps_website_clustering <- function(graph, weights = 1,
                                         rand.seed = 123, num_trials = 100){
-    source_python(system.file("python", "Python_Infomaps.py", package = "ProteoNet"))
+    source_python(system.file("python", "Python_Infomaps.py", package = "NetCoDA"))
     to_infomap <- .infomap_table(graph, weights)
     infomap_input <- to_infomap$infomap_data
 

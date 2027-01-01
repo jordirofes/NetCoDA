@@ -12,7 +12,7 @@ regenerate_contrast_summaries(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{contrasts}{A vector of linear contrasts similar to the ones given in the
 limma package. See examples}

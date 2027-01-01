@@ -24,7 +24,7 @@ calc_fc_distance_plot(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{groupVariable}{A string with the name of group variable available in
 featureData or a}

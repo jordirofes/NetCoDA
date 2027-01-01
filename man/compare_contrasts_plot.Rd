@@ -14,10 +14,10 @@ compare_contrasts_plot(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{contrastList}{A list of length 2 vectors with the contrast to compare.
-These names must match the names of the contrasts in the ProteoNetExp}
+These names must match the names of the contrasts in the NetCoDAExp}
 
 \item{outputDir}{The the output dir were the file will be saved (must end with '/')}
 

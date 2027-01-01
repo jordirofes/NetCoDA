@@ -7,7 +7,7 @@
 go_modules_plots(object, univariateResultsList, contrast, outputDir = "./")
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{univariateResultsList}{A list of data frames with columns adj.P.Val and logFC and rownames the protein identifiers.}
 

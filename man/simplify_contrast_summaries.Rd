@@ -12,7 +12,7 @@ simplify_contrast_summaries(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{ontology}{The ontology used in the analysis: bp, cc or mf.}
 

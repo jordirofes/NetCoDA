@@ -7,19 +7,21 @@
 \usage{
 enrichPPIclusters(
   object,
-  enrichFun = "gProfiler2",
+  enrichMethod = "gProfiler2",
+  enrichFun,
   organismDB = "hsapiens",
-  ontology = if (enrichFun == "gProfiler2") .gProfiler_sources else
+  ontology = if (enrichMethod == "gProfiler2") .gProfiler_sources else
     .clusterProfiler_sources,
-  pAdjustMethod = if (enrichFun == "gProfiler2") .gProfiler_pvalue_methods else
+  pAdjustMethod = if (enrichMethod == "gProfiler2") .gProfiler_pvalue_methods else
     p.adjust.methods,
   pValueCutoff = 0.05,
   universe,
+  minN = 0,
   ...
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{enrichFun}{Function to perform the overrepresentation analysis (ORA)
 test. One of gProfiler2 or clusterProfiler}
@@ -38,7 +40,9 @@ Also section for more available correction methods.}
 \item{universe}{Background list of identifiers to perform the
 overrepresentation test. By default uses all network matched proteins}
 
-\item{...}{Other params available in enrichGO or gost.}
+\item{...}{Other parameters available in enrichGO, enrichKEGG, enrichDO and enrichWP for GO, KEGG, DO,
+pathway enrichment methods; gost for gProfiler2; or other custom parameters for the custom enrichment
+function.}
 }
 \description{
 Functions for PPI cluster enrichment analysis

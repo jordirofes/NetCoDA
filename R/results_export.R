@@ -14,7 +14,7 @@ setGeneric("export_results_excel", def = function(object, outputDir = "./", file
 })
 
 #'@rdname export_results_excel
-setMethod("export_results_excel", signature = c("ProteoNetExp"), function(object, outputDir = "./", fileName = "PPI_Results", contrast, col_widths = 5, col_sig = 6:8){
+setMethod("export_results_excel", signature = c("NetCoDAExp"), function(object, outputDir = "./", fileName = "PPI_Results", contrast, col_widths = 5, col_sig = 6:8){
     if(missing(contrast)){
         contrasts_results <- contrastSummary(object)
         contrasts_names <- contrastName(object)
@@ -43,7 +43,7 @@ setMethod("export_results_excel", signature = c("list"), function(object, output
     dt_workbook <- createWorkbook()
     for(x in seq_along(contrasts_results)){
         dt <- contrasts_results[[x]]
-        sheet_name <- paste("Contrast", x)
+        sheet_name <- make.names(contrasts_names[x])
         # if(length(dt) == 0){next}
         addWorksheet(dt_workbook, sheetName = sheet_name)
         setColWidths(dt_workbook, sheet = sheet_name, cols = col_widths, widths = 65)

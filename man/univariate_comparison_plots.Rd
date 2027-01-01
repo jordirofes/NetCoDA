@@ -16,7 +16,7 @@ univariate_comparison_plots(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{univariateResultsList}{A list of data frames with columns adj.P.Val and logFC and rownames the protein identifiers.}
 

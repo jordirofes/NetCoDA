@@ -14,7 +14,7 @@ plot_module_go_dendograms(
 )
 }
 \arguments{
-\item{object}{A ProteoNetExp object}
+\item{object}{A NetCoDAExp object}
 
 \item{ontology}{Ontology to perform the enrichment. Usually one of BP, CC or MF. Go
 to the See Also for more available options.}
